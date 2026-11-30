@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>J&amp;M Bookstore</title>
+<meta name="theme-color" content="#0C2340">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Alumni+Sans:wght@700;800;900&family=Archivo:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/jm.css?v=1">
+<style>
+.crumbs{padding-block:16px 0;font-size:14px;color:var(--muted)}
+.crumbs a{text-underline-offset:3px}
+.pd{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);padding-block:18px 64px;align-items:start}
+.pd-main{aspect-ratio:4/5;border:1px solid var(--line);background:#fff}
+.pd-main img{width:100%;height:100%;object-fit:contain}
+.pd-thumbs{display:flex;gap:10px;margin-top:10px;overflow-x:auto;padding-bottom:4px}
+.pd-thumbs button{flex:none;width:72px;height:90px;padding:0;border:1px solid var(--line);background:#fff}
+.pd-thumbs button[aria-pressed="true"]{border:2px solid var(--navy)}
+.pd-thumbs img{width:100%;height:100%;object-fit:contain}
+.pd-info{position:sticky;top:92px}
+.pd-brand{color:var(--muted);font-size:15px}
+.pd-info h1{font-size:clamp(40px,4.6vw,64px);margin-top:4px}
+.pd-price{font-family:var(--display);font-weight:900;font-size:44px;line-height:1;margin-top:12px}
+.opt{margin-top:22px;border:0;padding:0;min-width:0}
+.opt legend{font-weight:700;padding:0;margin-bottom:8px}
+.opt legend span{font-weight:400;color:var(--muted)}
+.opt-row{display:flex;flex-wrap:wrap;gap:8px}
+.opt-row button{min-width:52px;min-height:46px;padding:0 14px;border:1px solid var(--navy);border-radius:3px;background:#fff;font-weight:600;font-size:15px}
+.opt-row button[aria-pressed="true"]{background:var(--navy);color:#fff}
+.opt-row button.is-out{border-color:var(--line);color:#8591a5;text-decoration:line-through}
+.opt-row button.is-out[aria-pressed="true"]{background:var(--mist);color:var(--muted)}
+.pd-buy{margin-top:24px}
+.pd-msg{margin-top:10px;font-size:14px;color:var(--muted);min-height:21px}
+.pd-facts{margin:26px 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}
+.pd-facts li{padding:12px 0;border-bottom:1px solid var(--line);font-size:15px}
+.pd-desc{margin-top:22px}
+.pd-desc p + p{margin-top:8px}
+.pd-live{display:inline-block;margin-top:18px;font-size:14px;color:var(--muted)}
+@media (max-width:900px){
+  .pd{grid-template-columns:minmax(0,1fr);padding-top:12px}
+  .pd-info{position:static}
+}
+</style>
+</head>
+<body>
+<main>
+<div class="jm-wrap">
+  <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
+  <div class="pd" id="pd"></div>
+</div>
+<section class="jm-sec is-mist" id="rel-sec" hidden>
+  <div class="jm-wrap">
+    <div class="jm-sec-head"><h2 id="rel-title">More like this</h2><a id="rel-link" href="shop.html">See all</a></div>
+    <div class="jm-rail" id="rel" tabindex="0" aria-label="Related products"></div>
+  </div>
+</section>
+</main>
+<script src="data.js?v=1"></script>
+<script src="assets/jm.js?v=1"></script>
+<script>
+(function () {
+  var JM = window.JM, D = JM.data, esc = JM.esc;
+  var p = JM.byId[new URLSearchParams(location.search).get('id')];
+  var root = document.getElementById('pd');
+  if (!p) {
+    root.style.display = 'block';
+    root.innerHTML = '<h1 class="jm-display" style="font-size:56px">We could not find that product</h1><p style="margin:12px 0 20px">It may have sold out or moved.</p><a class="jm-btn is-navy" href="shop.html">Shop everything</a>';
+    return;
+  }
+  var groupName = {}; D.groups.forEach(function (g) { groupName[g[0]] = g[1]; });
+  var g = p.g[0];
+  document.title = p.t + ' | J&M Bookstore';
+  document.getElementById('crumbs').innerHTML = '<a href="shop.html">Shop</a> / <a href="shop.html?cat=' + g + '">' + esc(groupName[g] || g) + '</a>';
+
+  var names = p.on || [], rows = p.vs || [];
+  var pick = names.map(function () { return null; });
+  // values per option, in the store's own order
+  var values = names.map(function (_, i) {
+    var seen = []; rows.forEach(function (r) { if (seen.indexOf(r[i]) < 0) seen.push(r[i]); }); return seen;
+  });
+  // preselect any option that has only one value, and the first in-stock colour
+  values.forEach(function (v, i) { if (v.length === 1) pick[i] = v[0]; });
+  var ci = names.indexOf('Color');
+  if (ci > -1 && pick[ci] == null) {
+    var first = rows.filter(function (r) { return r[names.length]; })[0] || rows[0];
+    if (first) pick[ci] = first[ci];
+  }
+  function rowFor(sel) { return rows.filter(function (r) { return sel.every(function (v, i) { return v == null || r[i] === v; }); }); }
+  function inStock(i, val) { var sel = pick.slice(); sel[i] = val; return rowFor(sel).some(function (r) { return r[names.length]; }); }
+  var mainImg = p.im;
+
+  function draw() {
+    var chosen = pick.every(function (v) { return v != null; });
+    var row = chosen ? rowFor(pick)[0] : null;
+    var ok = row ? !!row[names.length] : false;
+    var anyStock = rows.length ? rows.some(function (r) { return r[names.length]; }) : !!p.av;
+    var btn, msg = '';
+    if (!anyStock) { btn = '<button type="button" class="jm-btn is-wide" disabled>Sold out online</button>'; msg = 'Call the store at (334) 887-7007 to ask about it.'; }
+    else if (!rows.length) btn = '<button type="button" class="jm-btn is-wide" id="add">Add to bag</button>';
+    else if (!chosen) { btn = '<button type="button" class="jm-btn is-wide" id="add" data-need="1">Add to bag</button>'; }
+    else if (!ok) { btn = '<button type="button" class="jm-btn is-wide" disabled>Sold out in ' + esc(pick.join(', ')) + '</button>'; }
+    else btn = '<button type="button" class="jm-btn is-wide" id="add">Add to bag</button>';
+
+    var opts = names.map(function (n, i) {
+      return '<fieldset class="opt"><legend>' + esc(n) + (pick[i] ? ' <span>' + esc(pick[i]) + '</span>' : '') + '</legend><div class="opt-row">' +
+        values[i].map(function (v) {
+          var out = !inStock(i, v);
+          return '<button type="button" data-o="' + i + '" data-v="' + esc(v) + '" aria-pressed="' + (pick[i] === v) + '"' + (out ? ' class="is-out" aria-label="' + esc(v) + ', sold out"' : '') + '>' + esc(v) + '</button>';
+        }).join('') + '</div></fieldset>';
+    }).join('');
+
+    var thumbs = p.ims.length > 1 ? '<div class="pd-thumbs">' + p.ims.map(function (im) {
+      return '<button type="button" data-im="' + im + '" aria-pressed="' + (im === mainImg) + '" aria-label="Show photo"><img src="' + JM.img(im, 144, 180) + '" alt="" width="72" height="90"></button>';
+    }).join('') + '</div>' : '';
+
+    root.innerHTML =
+      '<div><div class="pd-main"><img src="' + JM.img(mainImg, 900, 1125) + '" alt="' + esc(p.t) + '" width="900" height="1125"></div>' + thumbs + '</div>' +
+      '<div class="pd-info">' + (p.b ? '<p class="pd-brand">' + esc(p.b) + '</p>' : '') +
+        '<h1 class="jm-display">' + esc(p.t) + '</h1><p class="pd-price">' + JM.money(p.p) + '</p>' +
+        opts + '<div class="pd-buy">' + btn + '<p class="pd-msg" id="msg" role="status">' + msg + '</p></div>' +
+        (p.ds ? '<div class="pd-desc">' + p.ds.map(function (d) { return '<p>' + esc(d) + '</p>'; }).join('') + '</div>' : '') +
+        '<ul class="pd-facts"><li>On average, your order will be received in 7 to 10 business days.</li><li>Most products may be returned within 25 days of shipment for a full refund.</li><li>Or pick one up downtown at 115 South College Street. ' + esc(JM.status().long) + '.</li></ul>' +
+        '<a class="pd-live" href="https://www.jmbooks.com/' + esc(p.u) + '">See this product on jmbooks.com</a>' +
+      '</div>';
+  }
+  root.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-o],[data-im],#add');
+    if (!t) return;
+    if (t.hasAttribute('data-o')) {
+      var i = +t.getAttribute('data-o'), v = t.getAttribute('data-v');
+      pick[i] = v;
+      var withImg = rowFor(pick).filter(function (r) { return r[names.length + 1]; })[0];
+      if (names[i] === 'Color' && withImg && p.ims.indexOf(withImg[names.length + 1]) > -1) mainImg = withImg[names.length + 1];
+      draw();
+      var again = root.querySelector('[data-o="' + i + '"][aria-pressed="true"]'); if (again) again.focus();
+    } else if (t.hasAttribute('data-im')) { mainImg = +t.getAttribute('data-im'); draw(); }
+    else if (t.id === 'add') {
+      if (t.hasAttribute('data-need')) {
+        var missing = names.filter(function (_, k) { return pick[k] == null; });
+        document.getElementById('msg').textContent = 'Choose a ' + missing.join(' and ').toLowerCase() + ' first.';
+        return;
+      }
+      JM.add(p.id, pick.join(' / '), mainImg);
+    }
+  });
+  draw();
+
+  var rel = D.products.filter(function (x) { return x.id !== p.id && x.av && x.g[0] === g; });
+  var same = rel.filter(function (x) { return p.sb.length && x.sb.indexOf(p.sb[0]) > -1; });
+  rel = same.concat(rel.filter(function (x) { return same.indexOf(x) < 0; })).slice(0, 8);
+  if (rel.length >= 3) {
+    document.getElementById('rel-sec').hidden = false;
+    document.getElementById('rel-title').textContent = 'More ' + (groupName[g] || '').toLowerCase().replace('local market', 'LocAL Market');
+    document.getElementById('rel-link').href = 'shop.html?cat=' + g;
+    document.getElementById('rel').innerHTML = rel.map(function (x) { return JM.card(x); }).join('');
+  }
+})();
+</script>
+</body>
+</html>
