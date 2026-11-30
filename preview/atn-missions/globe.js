@@ -432,13 +432,13 @@
       cardWrap.classList.add('show');
       document.querySelectorAll('.partner-item').forEach((it) => it.classList.toggle('active', +it.dataset.i === i));
     }
-    window.__atnPinHover = (i) => { if (i >= 0) showPartner(i); };
+    // the card changes on click only: switching on hover made it jump as the pointer crossed the list or the spinning globe
+    window.__atnPinHover = () => {};
     window.__atnPinClick = (i) => { if (i >= 0) { showPartner(i); if (window.__atnFocusPartner) window.__atnFocusPartner(i); } };
     function wireItems() {
       const items = Array.from(document.querySelectorAll('.partner-item'));
       items.forEach((it) => {
         const i = +it.dataset.i;
-        it.onmouseenter = () => showPartner(i);
         it.onclick = () => { showPartner(i); if (window.__atnFocusPartner) window.__atnFocusPartner(i); };
       });
       // default: home base if present, else first
