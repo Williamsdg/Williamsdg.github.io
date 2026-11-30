@@ -55,7 +55,6 @@ label{display:block;font-size:13px;font-weight:600;color:var(--ink-2);margin-bot
 .dot.no{background:#f6e9e9;color:var(--red)}
 .rowc label{margin:0 0 2px;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
 .rowc .acts{display:flex;gap:6px}
-.news-row{grid-template-columns:minmax(0,1fr) auto}
 .empty{background:#fff;border:1px dashed #c9c1b0;border-radius:12px;padding:24px;text-align:center;color:var(--ink-2)}
 
 /* editor */
@@ -79,7 +78,6 @@ legend{font:700 13px var(--body);letter-spacing:.06em;text-transform:uppercase;c
   .rowc .nm,.rowc .acts{grid-column:1/-1}
   .rowc .st{grid-column:1/-1}
   .rowc .acts .btn{flex:1}
-  .news-row{grid-template-columns:1fr}
   .g{grid-template-columns:repeat(2,1fr)}
   .c2,.c3{grid-column:span 1}.c4,.c6{grid-column:span 2}
   .lk{grid-template-columns:1fr 1fr}.lk>div{grid-column:1/-1}
@@ -108,7 +106,6 @@ legend{font:700 13px var(--body);letter-spacing:.06em;text-transform:uppercase;c
       <button role="tab" data-tab="2028">2028 Class</button>
       <button role="tab" data-tab="offense">Portal Offense</button>
       <button role="tab" data-tab="defense">Portal Defense</button>
-      <button role="tab" data-tab="news">Portal News</button>
     </div>
     <div class="head"><p id="count"></p><button class="btn" id="add">+ Add player</button></div>
     <div class="list" id="list"></div>
@@ -149,19 +146,6 @@ legend{font:700 13px var(--body);letter-spacing:.06em;text-transform:uppercase;c
   </form>
 </dialog>
 
-<dialog id="ndlg">
-  <form id="nf" method="dialog">
-    <h2 id="nf-title">Add news item</h2>
-    <div><label for="n-title">Headline</label><input id="n-title" name="title" required autocomplete="off"></div>
-    <div><label for="n-url">Link to the story (optional)</label><input id="n-url" name="url" type="url" inputmode="url" placeholder="https://…"></div>
-    <div class="g"><div class="c3"><label for="n-source">Source (optional)</label><input id="n-source" name="source" autocomplete="off" placeholder="On3, 247Sports, AL.com…"></div>
-      <div class="c3"><label for="n-date">Date</label><input id="n-date" name="published_at" type="date" required></div></div>
-    <div><label for="n-note">Your note (optional)</label><textarea id="n-note" name="note"></textarea></div>
-    <label style="display:flex;gap:10px;align-items:center;font-size:15px;color:var(--ink)"><input type="checkbox" name="pinned" style="width:22px;min-height:22px;height:22px"> Pin to the top</label>
-    <div class="foot"><button type="button" class="btn danger" id="nf-del">Delete</button>
-      <div class="r"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" id="nf-save">Save</button></div></div>
-  </form>
-</dialog>
 <datalist id="pos-list"><option>QB<option>RB<option>WR<option>TE<option>OT<option>IOL<option>OL<option>Edge<option>DL<option>LB<option>CB<option>S<option>ATH<option>K<option>P<option>LS</datalist>
 
 <script>
@@ -170,7 +154,7 @@ const sb = supabase.createClient("https://iumtqejehrufcfbhxitt.supabase.co", "sb
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const STAGES = ["Committed", "Signed", "Leaning Up", "Leaning Down", "Target", "Off the Board"];
-let players = [], news = [], tab = "2027", editing = null;
+let players = [], tab = "2027", editing = null;
 
 function toast(msg, bad) {
   document.querySelector(".toast")?.remove();
@@ -182,7 +166,10 @@ function toast(msg, bad) {
 const fail = (error) => { console.error(error); toast("Not saved: " + (error.message || "something went wrong"), true); };
 
 /* ---------- auth ---------- */
+// Sign-in is switched off for now: set OPEN to false to require the admin login again.
+const OPEN = true;
 async function boot() {
+  if (OPEN) { show(true); $("#signout").hidden = true; return load(); }
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return show(false);
   const { data: ok, error } = await sb.rpc("recruiting_is_admin");
@@ -209,25 +196,15 @@ $("#signout").addEventListener("click", async () => { await sb.auth.signOut(); s
 
 /* ---------- data ---------- */
 async function load() {
-  const [p, n] = await Promise.all([
-    sb.from("recruiting_players").select("*").order("sort").order("name"),
-    sb.from("recruiting_news").select("*").order("pinned", { ascending: false }).order("published_at", { ascending: false }),
-  ]);
-  if (p.error || n.error) return fail(p.error || n.error);
-  players = p.data; news = n.data; render();
+  const p = await sb.from("recruiting_players").select("*").order("sort").order("name");
+  if (p.error) return fail(p.error);
+  players = p.data; render();
 }
 const inTab = (p) => tab === "offense" || tab === "defense" ? p.board === "portal" && p.side === tab : p.board === "hs" && String(p.class_year) === tab;
 const stageOpts = (cur) => ["", ...new Set([...STAGES, cur].filter(Boolean))].map((s) => `<option value="${esc(s)}"${s === (cur || "") ? " selected" : ""}>${s ? esc(s) : "–"}</option>`).join("");
 
 function render() {
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === tab)));
-  if (tab === "news") {
-    $("#add").textContent = "+ Add news item";
-    $("#count").textContent = `${news.length} item${news.length === 1 ? "" : "s"} you posted. Headlines that mention the portal are also pulled in automatically on the public page.`;
-    $("#list").innerHTML = news.length ? news.map((n) => `<div class="rowc news-row"><div class="nm"><b>${esc(n.title)}</b><span>${n.pinned ? "Pinned · " : ""}${esc(n.source || "No source")} · ${esc(n.published_at.slice(0, 10))}${n.url ? "" : " · no link"}</span></div>
-      <div class="acts"><button class="btn ghost" data-news="${n.id}">Edit</button></div></div>`).join("") : '<div class="empty">You have not posted any news items yet.</div>';
-    return;
-  }
   $("#add").textContent = tab === "offense" || tab === "defense" ? "+ Add portal player or slot" : "+ Add player";
   const list = players.filter(inTab);
   const named = list.filter((p) => p.name).length;
@@ -254,12 +231,11 @@ $("#list").addEventListener("change", async (e) => {
   p[f] = v; toast("Saved");
 });
 $("#list").addEventListener("click", (e) => {
-  const ed = e.target.closest("[data-edit]"), nw = e.target.closest("[data-news]");
+  const ed = e.target.closest("[data-edit]");
   if (ed) openPlayer(players.find((p) => p.id === ed.dataset.edit));
-  if (nw) openNews(news.find((n) => n.id === nw.dataset.news));
 });
 document.querySelector(".tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { tab = b.dataset.tab; render(); } });
-$("#add").addEventListener("click", () => (tab === "news" ? openNews(null) : openPlayer(null)));
+$("#add").addEventListener("click", () => openPlayer(null));
 document.querySelectorAll("[data-close]").forEach((b) => b.addEventListener("click", () => b.closest("dialog").close()));
 
 /* ---------- player editor ---------- */
@@ -309,34 +285,6 @@ $("#pf-del").addEventListener("click", async () => {
   const { error } = await sb.from("recruiting_players").delete().eq("id", editing.id);
   if (error) return fail(error);
   $("#dlg").close(); await load(); toast("Deleted");
-});
-
-/* ---------- news editor ---------- */
-const nf = $("#nf"), N = nf.elements;
-function openNews(n) {
-  editing = n; nf.reset();
-  $("#nf-title").textContent = n ? "Edit news item" : "Add news item";
-  $("#nf-del").hidden = !n;
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Chicago" });
-  N.published_at.value = n ? new Date(n.published_at).toLocaleDateString("en-CA", { timeZone: "America/Chicago" }) : today;
-  if (n) { for (const k of ["title", "url", "source", "note"]) N[k].value = n[k] ?? ""; N.pinned.checked = n.pinned; }
-  $("#ndlg").showModal();
-}
-nf.addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const v = (k) => N[k].value.trim() || null;
-  const row = { title: v("title"), url: v("url"), source: v("source"), note: v("note"), pinned: N.pinned.checked, published_at: N.published_at.value + "T12:00:00-06:00" };
-  $("#nf-save").disabled = true;
-  const { error } = await (editing ? sb.from("recruiting_news").update(row).eq("id", editing.id) : sb.from("recruiting_news").insert(row));
-  $("#nf-save").disabled = false;
-  if (error) return fail(error);
-  $("#ndlg").close(); await load(); toast(editing ? "Saved" : "Posted");
-});
-$("#nf-del").addEventListener("click", async () => {
-  if (!editing || !confirm("Delete this news item?")) return;
-  const { error } = await sb.from("recruiting_news").delete().eq("id", editing.id);
-  if (error) return fail(error);
-  $("#ndlg").close(); await load(); toast("Deleted");
 });
 
 boot();
