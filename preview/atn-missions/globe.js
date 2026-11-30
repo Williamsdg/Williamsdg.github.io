@@ -410,9 +410,25 @@
           '<span class="pc-country">' + p.country + '</span>' +
           '<h4>' + p.name + '</h4>' +
           '<span class="pc-role">' + (p.role || '') + '</span>' +
-          '<p>' + (p.story || '') + '</p>' +
+          '<p class="pc-text"></p>' +
           '<a href="missionaries/#' + String(p.country || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '" class="pc-link">Read the full story &rarr;</a>' +
         '</div>';
+      // long bios (typed in the Command Center) are clamped; "Read more" opens them in place
+      const txt = cardWrap.querySelector('.pc-text');
+      txt.textContent = p.story || '';
+      cardWrap.classList.remove('open');
+      if (txt.scrollHeight > txt.clientHeight + 4) {
+        const link = cardWrap.querySelector('.pc-link');
+        const btn = document.createElement('button');
+        btn.type = 'button'; btn.className = 'pc-link pc-more'; btn.textContent = 'Read more';
+        btn.setAttribute('aria-expanded', 'false');
+        btn.onclick = () => {
+          const open = cardWrap.classList.toggle('open');
+          btn.textContent = open ? 'Show less' : 'Read more';
+          btn.setAttribute('aria-expanded', String(open));
+        };
+        link.replaceWith(btn);
+      }
       cardWrap.classList.add('show');
       document.querySelectorAll('.partner-item').forEach((it) => it.classList.toggle('active', +it.dataset.i === i));
     }
