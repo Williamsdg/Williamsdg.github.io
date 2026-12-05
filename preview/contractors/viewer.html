@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Concept viewer | Williams Digital</title>
+<meta name="description" content="Walk through a contractor website concept, its admin dashboard and its client portal.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#070710">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:#070710;color:#fff;font:500 14px/1.3 Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid #A78BFA;outline-offset:2px;border-radius:6px}
+.bar{flex:none;display:flex;align-items:center;gap:10px;padding:8px 12px;padding-top:calc(8px + env(safe-area-inset-top));background:#0B0B16;border-bottom:1px solid rgba(255,255,255,.1);min-height:56px}
+.back{display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 12px 0 10px;border-radius:10px;text-decoration:none;color:#fff;border:1px solid rgba(255,255,255,.14);white-space:nowrap}
+.back:hover{background:rgba(255,255,255,.07)}
+.back i{width:20px;height:20px;border-radius:6px;background:linear-gradient(135deg,#6366F1,#8B5CF6,#06B6D4);display:grid;place-items:center;font:700 10px/1 Inter;font-style:normal}
+.pick{position:relative;min-width:0}
+.pick select{appearance:none;-webkit-appearance:none;height:40px;max-width:100%;padding:0 34px 0 12px;border-radius:10px;border:1px solid rgba(255,255,255,.14);background:#141424;font-weight:600;cursor:pointer;text-overflow:ellipsis}
+.pick::after{content:"";position:absolute;right:13px;top:50%;width:7px;height:7px;border-right:1.5px solid #A1A1AA;border-bottom:1.5px solid #A1A1AA;transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.seg{display:inline-flex;padding:3px;border-radius:11px;background:#141424;border:1px solid rgba(255,255,255,.1)}
+.seg button{height:34px;padding:0 13px;border:0;background:transparent;border-radius:8px;cursor:pointer;color:#A1A1AA;white-space:nowrap;display:inline-flex;align-items:center;gap:7px}
+.seg button:hover{color:#fff}
+.seg button[aria-pressed="true"]{background:#fff;color:#070710;font-weight:600}
+.seg svg{width:15px;height:15px}
+.grow{flex:1}
+.open{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.14);color:#A1A1AA;text-decoration:none}
+.open:hover{color:#fff;background:rgba(255,255,255,.07)}
+.open svg{width:16px;height:16px}
+.label{font:500 11px/1 'JetBrains Mono',monospace;letter-spacing:.08em;text-transform:uppercase;color:#71717A;white-space:nowrap}
+
+.stagewrap{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;
+  background:#070710;background-image:linear-gradient(rgba(99,102,241,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(99,102,241,.05) 1px,transparent 1px);background-size:48px 48px}
+.device{width:100%;height:100%;background:#fff;transition:width .45s cubic-bezier(.2,.7,.2,1),height .45s cubic-bezier(.2,.7,.2,1),border-radius .45s,transform .45s cubic-bezier(.2,.7,.2,1);transform-origin:center;position:relative;flex:none}
+.device iframe{display:block;width:100%;height:100%;border:0;background:#fff}
+.stagewrap.mobile .device{width:402px;height:856px;border-radius:46px;padding:6px;background:#0b0b10;box-shadow:0 0 0 1px rgba(255,255,255,.2),0 40px 90px -20px rgba(0,0,0,.8);transform:scale(var(--s,1))}
+.stagewrap.mobile .device iframe{border-radius:40px}
+.loading{position:absolute;inset:0;display:grid;place-items:center;background:#070710;color:#A1A1AA;font:500 12px/1 'JetBrains Mono',monospace;letter-spacing:.1em;text-transform:uppercase;pointer-events:none;opacity:0;transition:opacity .25s;border-radius:inherit}
+.loading.on{opacity:1}
+.viewbar{display:none}
+
+@media (max-width:1100px){.label{display:none}}
+@media (max-width:820px){
+  .device-toggle,.open,.bar .seg.views{display:none}
+  .back span{display:none}.back{padding:0 10px}
+  .pick{flex:1}.pick select{width:100%}
+  .viewbar{display:flex;flex:none;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom));background:#0B0B16;border-top:1px solid rgba(255,255,255,.1)}
+  .viewbar button{flex:1;height:44px;border:0;border-radius:10px;background:transparent;color:#A1A1AA;cursor:pointer;font-size:13px}
+  .viewbar button[aria-pressed="true"]{background:#fff;color:#070710;font-weight:600}
+}
+@media (prefers-reduced-motion:reduce){.device,.loading{transition:none}}
+</style>
+</head>
+<body>
+<header class="bar">
+  <a class="back" href="index.html" aria-label="Back to the concept gallery"><i aria-hidden="true">W</i><span>← Gallery</span></a>
+  <label class="pick"><span class="label" style="position:absolute;left:-9999px">Industry</span>
+    <select id="concept" aria-label="Switch industry"></select>
+  </label>
+  <div class="seg views" role="group" aria-label="What to preview">
+    <button type="button" data-v="site">Website</button>
+    <button type="button" data-v="dashboard">Admin dashboard</button>
+    <button type="button" data-v="portal">Client portal</button>
+  </div>
+  <span class="grow"></span>
+  <span class="label">Preview as</span>
+  <div class="seg device-toggle" role="group" aria-label="Preview size">
+    <button type="button" data-d="desktop"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="8.5" rx="1.2"/><path d="M5.5 14h5M8 11v3"/></svg>Desktop</button>
+    <button type="button" data-d="mobile"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="4.2" y="1.5" width="7.6" height="13" rx="1.6"/><path d="M7 12.5h2"/></svg>Mobile</button>
+  </div>
+  <a class="open" id="open" href="#" target="_blank" rel="noopener" aria-label="Open this preview in its own tab" title="Open in its own tab"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M9 2.5h4.5V7M13.5 2.5 7.5 8.5M11.5 9.5v3a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3"/></svg></a>
+</header>
+
+<main class="stagewrap" id="stage">
+  <div class="device" id="device">
+    <iframe id="frame" title="Concept preview" allow="clipboard-write"></iframe>
+    <div class="loading on" id="loading">Loading preview</div>
+  </div>
+</main>
+
+<nav class="viewbar" aria-label="What to preview">
+  <button type="button" data-v="site">Website</button>
+  <button type="button" data-v="dashboard">Dashboard</button>
+  <button type="button" data-v="portal">Client portal</button>
+</nav>
+
+<script src="shared/concepts.js"></script>
+<script>
+(function(){
+  var C = window.WD_CONCEPTS, q = new URLSearchParams(location.search);
+  var VIEWS = ['site','dashboard','portal'];
+  var state = {
+    c: C.some(function(x){return x.slug===q.get('c');}) ? q.get('c') : C[0].slug,
+    v: VIEWS.indexOf(q.get('v'))>-1 ? q.get('v') : 'site',
+    d: q.get('d')==='mobile' ? 'mobile' : 'desktop'
+  };
+  var sel = document.getElementById('concept'), frame = document.getElementById('frame'),
+      stage = document.getElementById('stage'), device = document.getElementById('device'),
+      loading = document.getElementById('loading'), open = document.getElementById('open');
+  var viewName = {site:'website', dashboard:'admin dashboard', portal:'client portal'};
+
+  C.forEach(function(c){ var o = document.createElement('option'); o.value = c.slug; o.textContent = c.num+'  '+c.name+' · '+c.short; sel.appendChild(o); });
+
+  function src(){ return state.v==='site' ? state.c+'/index.html' : state.v+'/index.html?c='+state.c; }
+  function fit(){
+    if(state.d!=='mobile' || window.innerWidth<=820){ device.style.removeProperty('--s'); return; }
+    var h = stage.clientHeight - 28, w = stage.clientWidth - 28;
+    device.style.setProperty('--s', Math.min(1, h/856, w/402).toFixed(4));
+  }
+  function paint(load){
+    var c = window.WD_CONCEPT(state.c);
+    sel.value = state.c;
+    document.querySelectorAll('[data-v]').forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.v===state.v)); });
+    document.querySelectorAll('[data-d]').forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.d===state.d)); });
+    stage.classList.toggle('mobile', state.d==='mobile' && window.innerWidth>820);
+    fit();
+    document.title = c.name+' '+viewName[state.v]+' | Williams Digital concept';
+    frame.title = c.full+' '+viewName[state.v]+' preview';
+    open.href = src();
+    var u = 'viewer.html?c='+state.c+'&v='+state.v+(state.d==='mobile'?'&d=mobile':'');
+    history.replaceState(null,'',u);
+    if(load){
+      loading.classList.add('on');
+      frame.src = src();
+    }
+  }
+  frame.addEventListener('load', function(){ loading.classList.remove('on'); });
+  setTimeout(function(){ loading.classList.remove('on'); }, 6000);
+
+  sel.addEventListener('change', function(){ state.c = sel.value; paint(true); });
+  document.addEventListener('click', function(e){
+    var b = e.target.closest('button[data-v],button[data-d]'); if(!b) return;
+    if(b.dataset.v){ if(state.v===b.dataset.v) return; state.v = b.dataset.v; paint(true); }
+    else { if(state.d===b.dataset.d) return; state.d = b.dataset.d; paint(false); }
+  });
+  window.addEventListener('resize', function(){ paint(false); });
+  window.addEventListener('message', function(e){
+    var m = e.data; if(!m || m.wd!=='concept') return;
+    if(C.some(function(x){return x.slug===m.slug;}) && m.slug!==state.c){ state.c = m.slug; paint(false); }
+  });
+  paint(true);
+})();
+</script>
+</body>
+</html>
