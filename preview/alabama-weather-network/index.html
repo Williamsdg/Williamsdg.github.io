@@ -1,0 +1,519 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alabama Weather Network: website concept</title>
+<meta name="description" content="Website concept for the Alabama Weather Network. Live National Weather Service alerts, radar and forecasts for all 67 Alabama counties.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,300..900&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#0F2137;        /* night-sky navy */
+  --ink-2:#3C5068;
+  --paper:#EDF1F4;      /* overcast */
+  --card:#FFFFFF;
+  --line:#CFD8E0;
+  --scope:#0A1626;      /* radar scope */
+  --beam:#FFD23F;       /* sodium / lightning yellow, the one accent */
+  --tor:#E5352B; --svr:#F5A623; --fld:#19A58C; --win:#7C8CFF; --trop:#D94FD0; --oth:#9FB2C6;
+  --wide:"wdth" 125; --norm:"wdth" 100; --tight:"wdth" 72;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:Archivo,system-ui,sans-serif;font-variation-settings:var(--norm);color:var(--ink);background:var(--paper);line-height:1.5;font-size:17px;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--beam);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 28px}
+[id]{scroll-margin-top:84px}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ribbon */
+.ribbon{background:var(--scope);color:#fff;font-variation-settings:var(--tight);font-size:16px;font-weight:600;letter-spacing:.01em}
+.ribbon .wrap{display:flex;gap:14px;align-items:center;min-height:44px;padding-top:8px;padding-bottom:8px}
+.ribbon .chip{flex:none;width:14px;height:14px;border-radius:2px;background:var(--oth)}
+.ribbon p{margin:0;flex:1;min-width:0}
+.ribbon a{flex:none;color:var(--beam);text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center}
+
+/* sky */
+.sky{position:relative;color:#fff;overflow:hidden;background:linear-gradient(180deg,#123E86 0%,#1F5FB4 55%,#4E97DA 100%);transition:background 1.2s}
+.sky[data-sky=night]{background:linear-gradient(180deg,#070E1F 0%,#0E1D3D 60%,#1D3260 100%)}
+.sky[data-sky=dawn]{background:linear-gradient(180deg,#131B45 0%,#3A2F6B 55%,#B8553F 100%)}
+.sky[data-sky=dusk]{background:linear-gradient(180deg,#101A44 0%,#4A2A63 55%,#C0563A 100%)}
+.sky[data-sky=storm]{background:linear-gradient(180deg,#141C26 0%,#2A3642 55%,#4B5A66 100%)}
+.cloud{position:absolute;left:-30%;width:160%;height:46%;pointer-events:none;opacity:.5;
+  background:
+   radial-gradient(38% 60% at 18% 60%,rgba(255,255,255,.34),transparent 70%),
+   radial-gradient(30% 50% at 47% 40%,rgba(255,255,255,.26),transparent 70%),
+   radial-gradient(42% 64% at 78% 62%,rgba(255,255,255,.30),transparent 70%);
+  filter:blur(18px);animation:drift 90s linear infinite alternate}
+.cloud.c1{top:-8%}
+.cloud.c2{top:38%;opacity:.3;animation-duration:140s;animation-direction:alternate-reverse}
+.sky[data-sky=storm] .cloud{opacity:.55;background:
+   radial-gradient(40% 70% at 18% 60%,rgba(10,16,24,.75),transparent 70%),
+   radial-gradient(34% 60% at 47% 40%,rgba(160,175,190,.30),transparent 70%),
+   radial-gradient(44% 70% at 78% 62%,rgba(10,16,24,.7),transparent 70%)}
+.sky[data-sky=night] .cloud{opacity:.16}
+@keyframes drift{from{transform:translateX(-6%)}to{transform:translateX(6%)}}
+@media (prefers-reduced-motion:reduce){.cloud{animation:none}html{scroll-behavior:auto}}
+
+header.top{position:relative;z-index:5}
+header.top .wrap{display:flex;align-items:center;gap:24px;height:76px}
+.brand{font-variation-settings:var(--wide);font-weight:800;font-size:17px;line-height:1.05;text-decoration:none;letter-spacing:.01em}
+.brand span{display:block;font-variation-settings:var(--tight);font-weight:500;font-size:14px;letter-spacing:.02em;opacity:.85}
+nav.main{margin-left:auto;display:flex;gap:26px;font-weight:600;font-size:16px}
+nav.main a{text-decoration:none;padding:8px 0;border-bottom:2px solid transparent}
+nav.main a:hover{border-color:var(--beam)}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:0 22px;border-radius:4px;border:0;background:var(--beam);color:#1A1400;font-weight:800;font-variation-settings:var(--wide);font-size:15px;text-decoration:none;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#FFE07A}
+.btn.ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.75)}
+.btn.ghost:hover{background:rgba(255,255,255,.14)}
+.live-dot{width:10px;height:10px;border-radius:50%;background:#C8102E;box-shadow:0 0 0 3px rgba(200,16,46,.25)}
+.menu-btn{display:none;min-height:48px;padding:0 14px;background:transparent;border:0;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6);border-radius:4px;color:#fff;font-weight:700;cursor:pointer}
+
+.hero{position:relative;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,520px);gap:56px;padding:34px 0 72px;align-items:start}
+.hero h1{font-variation-settings:var(--wide);font-weight:900;font-size:clamp(40px,5.6vw,84px);line-height:.94;letter-spacing:-.022em;margin:18px 0 22px;text-wrap:balance}
+.hero .lede{font-size:20px;max-width:34em;margin:0 0 14px;color:#F2F6FA}
+.now{font-variation-settings:var(--tight);font-weight:600;font-size:19px;margin:0 0 26px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.now b{font-variation-settings:var(--wide);font-weight:900;font-size:26px;color:var(--beam)}
+.cta{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:38px}
+
+/* scope (map) */
+.scope{background:var(--scope);border-radius:6px;padding:16px 16px 14px;box-shadow:0 30px 60px -30px rgba(0,0,0,.7),inset 0 0 0 1px rgba(255,255,255,.1)}
+.scope-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px;font-variation-settings:var(--tight);font-size:15px;color:#B9C7D6}
+.scope-head strong{color:#fff;font-weight:700;font-size:16px}
+.layers{display:flex;gap:6px}
+.layers button{min-height:36px;padding:0 12px;border-radius:3px;border:0;background:#17283F;color:#B9C7D6;font-weight:700;font-size:14px;cursor:pointer}
+.layers button[aria-pressed=true]{background:#fff;color:var(--scope)}
+#stateMap{display:block;width:100%;height:auto;touch-action:manipulation}
+#stateMap .base path{fill:#16263B}
+#stateMap .lines path{fill:transparent;stroke:rgba(255,255,255,.34);stroke-width:.8;cursor:pointer;pointer-events:all}
+#stateMap .lines path:hover{stroke:#fff;stroke-width:1.8}
+#stateMap .lines path.sel{stroke:var(--beam);stroke-width:2.6}
+#stateMap .cities circle{fill:#fff;stroke:var(--scope);stroke-width:1.2}
+#stateMap .cities text{fill:#fff;font-size:13px;font-weight:700;font-variation-settings:var(--tight);paint-order:stroke;stroke:var(--scope);stroke-width:3.4px;pointer-events:none}
+#stateMap .cities{pointer-events:none}
+#stateMap .fills{pointer-events:none}
+.readout{min-height:50px;margin:8px 0 10px;padding:8px 12px;background:#12233A;border-radius:3px;color:#fff;font-size:15.5px;line-height:1.35;display:flex;align-items:center}
+.readout b{font-weight:800}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-variation-settings:var(--tight);font-size:14px;color:#B9C7D6;margin:0;padding:0;list-style:none}
+.legend li{display:flex;gap:7px;align-items:center}
+.sw{width:18px;height:12px;border-radius:2px;flex:none;background:#fff}
+.sw.watch{background:repeating-linear-gradient(135deg,#fff 0 3px,transparent 3px 6px)}
+.sw.adv{opacity:.35}
+.stamp{margin:10px 0 0;font-size:13.5px;color:#8FA3B8;font-variation-settings:var(--tight)}
+.stamp a{color:#B9C7D6}
+
+/* county card */
+.county{background:rgba(8,18,32,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-radius:6px;padding:22px 24px 20px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);max-width:620px}
+.pick{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.pick label{font-weight:700;font-size:16px}
+.selwrap{position:relative;flex:1;min-width:190px}
+.selwrap select{appearance:none;-webkit-appearance:none;width:100%;min-height:48px;padding:0 44px 0 14px;border-radius:4px;border:0;background:#fff;color:var(--ink);font-weight:700;font-size:17px;cursor:pointer}
+.selwrap::after{content:"";position:absolute;right:16px;top:50%;width:9px;height:9px;border-right:2.5px solid var(--ink);border-bottom:2.5px solid var(--ink);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.cnow{display:flex;gap:18px;align-items:center;margin:4px 0 4px}
+.temp{font-variation-settings:var(--wide);font-weight:900;font-size:76px;line-height:.9;letter-spacing:-.03em}
+.cnow p{margin:0;font-size:18px;line-height:1.3}
+.cnow small{display:block;font-size:15px;color:#C6D2DF;margin-top:3px}
+.calerts{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:6px}
+.calerts li{display:flex;gap:10px;align-items:center;font-weight:700;font-size:16px;font-variation-settings:var(--tight)}
+.hours{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(58px,1fr);gap:4px;overflow-x:auto;margin:18px 0 0;padding:14px 0 6px;border-top:1px solid rgba(255,255,255,.18);list-style:none;scrollbar-width:thin}
+.hours li{text-align:center;font-variation-settings:var(--tight);font-size:14.5px;color:#C6D2DF}
+.hours b{display:block;font-size:20px;color:#fff;font-weight:800;margin:2px 0}
+.hours i{font-style:normal;color:#9BD0FF}
+.cmsg{margin:14px 0 4px;font-size:16.5px}
+.cmsg button{margin-top:10px}
+
+/* body sections */
+section.band{padding:84px 0}
+h2{font-variation-settings:var(--wide);font-weight:900;font-size:clamp(30px,3.4vw,48px);line-height:1;letter-spacing:-.018em;margin:0 0 14px;text-wrap:balance}
+.sub{font-size:19px;color:var(--ink-2);max-width:40em;margin:0 0 34px}
+.alerts{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.alert{background:var(--card);border-radius:4px;border-left:10px solid var(--oth);padding:16px 20px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 24px;align-items:baseline}
+.alert.t2{border-left-style:double;border-left-width:10px}
+.alert.t1{border-left-width:4px;padding-left:26px}
+.alert h3{margin:0;font-size:21px;font-weight:800;font-variation-settings:var(--norm)}
+.alert .until{font-variation-settings:var(--tight);font-weight:700;font-size:16px;color:var(--ink-2);white-space:nowrap}
+.alert .where{grid-column:1/-1;margin:0;font-size:16.5px;color:var(--ink-2)}
+.alert details{grid-column:1/-1;margin-top:6px}
+.alert summary{cursor:pointer;font-weight:700;font-size:15.5px;min-height:32px;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:3px;list-style:none}
+.alert summary::-webkit-details-marker{display:none}
+.alert pre{white-space:pre-wrap;font-family:inherit;font-size:15.5px;line-height:1.5;margin:10px 0 4px;max-width:78ch;color:var(--ink)}
+.calm{background:var(--card);border-radius:4px;padding:26px 28px;font-size:19px;margin:0}
+
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.week li{background:var(--card);border-radius:4px;padding:16px 14px 18px}
+.week .d{font-weight:800;font-size:17px}
+.week .hl{font-variation-settings:var(--wide);font-weight:900;font-size:30px;line-height:1;margin:10px 0 2px;letter-spacing:-.02em}
+.week .lo{font-variation-settings:var(--tight);font-weight:600;font-size:16px;color:var(--ink-2)}
+.week p{margin:10px 0 0;font-size:15px;line-height:1.35;color:var(--ink-2)}
+.week .pop{display:block;margin-top:8px;font-weight:700;font-size:14.5px;color:#1565B0;font-variation-settings:var(--tight)}
+
+.dark{background:var(--ink);color:#fff}
+.dark .sub{color:#C6D2DF}
+.screens{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.18);border-radius:4px;overflow:hidden;margin:0;padding:0;list-style:none}
+.screens li{background:var(--ink);padding:26px 24px 28px}
+.screens h3{margin:0 0 6px;font-size:22px;font-weight:800;font-variation-settings:var(--wide)}
+.screens p{margin:0;color:#C6D2DF;font-size:16.5px}
+.screens a{display:inline-flex;align-items:center;min-height:44px;margin-top:8px;color:var(--beam);font-weight:700;text-underline-offset:3px}
+
+.onair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 64px;margin:0;padding:0}
+.onair div{padding:22px 0;border-top:2px solid var(--ink)}
+.onair dt{font-size:23px;font-weight:800;font-variation-settings:var(--wide);margin:0 0 6px;letter-spacing:-.01em}
+.onair dd{margin:0;color:var(--ink-2);font-size:17.5px;max-width:34em}
+
+footer{background:var(--scope);color:#B9C7D6;padding:44px 0 56px;font-size:15px}
+footer p{max-width:78ch;margin:0 0 10px}
+footer strong{color:#fff}
+
+@media (max-width:1000px){
+  .hero{grid-template-columns:minmax(0,1fr);gap:28px;padding-bottom:48px}
+  .hero-map{order:2}.hero-side{display:contents}
+  .hero-text{order:1}.county{order:3;max-width:none}
+  .cta{margin-bottom:6px}
+  .week{grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:150px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x proximity}
+  .week li{scroll-snap-align:start}
+  .screens{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  body{font-size:16.5px}
+  .wrap{padding:0 18px}
+  nav.main{display:none;position:absolute;top:70px;left:12px;right:12px;flex-direction:column;gap:0;background:var(--scope);border-radius:6px;padding:8px 18px;box-shadow:0 20px 40px rgba(0,0,0,.5)}
+  nav.main.open{display:flex}
+  nav.main a{min-height:48px;display:flex;align-items:center;border-bottom:1px solid rgba(255,255,255,.12)}
+  nav.main a:last-child{border-bottom:0}
+  .menu-btn{display:inline-flex;align-items:center;margin-left:auto}
+  header.top .wrap{gap:10px;height:68px}
+  header.top .btn{padding:0 14px;font-size:14px}
+  .brand{font-size:14px;max-width:9.5em}.brand span{display:none}
+  .cta{display:none}
+  .now{margin-bottom:4px}
+  .hero h1{margin-top:8px}
+  .hero{padding-top:14px}
+  .hero .lede{font-size:18px}
+  .temp{font-size:62px}
+  section.band{padding:56px 0}
+  .alert{grid-template-columns:minmax(0,1fr);padding:14px 16px}
+  .alert .until{white-space:normal}
+  .screens{grid-template-columns:minmax(0,1fr)}
+  .onair{grid-template-columns:minmax(0,1fr)}
+  .scope{padding:12px 12px 12px;margin:0 -6px}
+}
+@media (max-width:380px){
+  header.top .btn .t{display:none}
+  .scope-head{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+
+<div class="ribbon" role="status" aria-live="polite">
+  <div class="wrap"><span class="chip" id="ribChip"></span><p id="ribText">Checking National Weather Service alerts for Alabama</p><a href="#map">See the map</a></div>
+</div>
+
+<div class="sky" id="sky" data-sky="day">
+  <div class="cloud c1"></div><div class="cloud c2"></div>
+
+  <header class="top">
+    <div class="wrap">
+      <a class="brand" href="#top">Alabama Weather Network<span>All 67 counties, 24 hours a day</span></a>
+      <nav class="main" id="nav" aria-label="Main">
+        <a href="#map">Map</a>
+        <a href="#alerts">Alerts</a>
+        <a href="#week">7-day forecast</a>
+        <a href="#watch">Where to watch</a>
+        <a href="#onair">What's on</a>
+      </nav>
+      <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="nav">Menu</button>
+      <a class="btn" href="https://alabamaweathernetwork.com/"><span class="live-dot"></span><span>Watch<span class="t"> live</span></span></a>
+    </div>
+  </header>
+
+  <main class="wrap" id="top">
+    <div class="hero">
+      <div class="hero-side">
+        <div class="hero-text">
+          <h1>Weather for every county in Alabama.</h1>
+          <p class="lede">A 24-hour weather channel for the whole state. When a tornado warning goes out for any county, James Spann and the team go live.</p>
+          <p class="now" id="nowLine"><span>Reading the sky over Alabama</span></p>
+          <div class="cta">
+            <a class="btn" href="https://alabamaweathernetwork.com/"><span class="live-dot"></span>Watch live</a>
+            <a class="btn ghost" href="#watch">Get it on your TV or phone</a>
+          </div>
+        </div>
+
+        <section class="county" id="county" aria-labelledby="countyLabel">
+          <div class="pick">
+            <label id="countyLabel" for="countySel">Your county</label>
+            <div class="selwrap"><select id="countySel"></select></div>
+          </div>
+          <div id="countyBody" aria-live="polite"><p class="cmsg">Loading the forecast</p></div>
+        </section>
+      </div>
+
+      <div class="hero-map" id="map">
+        <div class="scope">
+          <div class="scope-head">
+            <strong>Alabama right now</strong>
+            <div class="layers" role="group" aria-label="Map layers">
+              <button id="lyRadar" aria-pressed="true">Radar</button>
+              <button id="lyAlerts" aria-pressed="true">Alerts</button>
+            </div>
+          </div>
+          <svg id="stateMap" role="img" aria-label="Map of Alabama's 67 counties with live radar and active alerts">
+            <defs id="defs"></defs>
+            <g class="base"></g>
+            <image id="radarImg" x="0" y="0" preserveAspectRatio="none" opacity=".85" style="pointer-events:none"></image>
+            <g class="fills"></g>
+            <g class="lines"></g>
+            <g class="cities"></g>
+          </svg>
+          <p class="readout" id="readout">Tap a county for its alerts and forecast.</p>
+          <ul class="legend" id="legend" aria-label="Legend">
+            <li><span class="sw"></span>Warning</li>
+            <li><span class="sw watch"></span>Watch</li>
+            <li><span class="sw adv"></span>Advisory or statement</li>
+          </ul>
+          <ul class="legend" id="legendHaz" style="margin-top:6px"></ul>
+          <p class="stamp" id="stamp">Alerts from the National Weather Service. Radar from the Iowa Environmental Mesonet.</p>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<section class="band" id="alerts">
+  <div class="wrap">
+    <h2>In effect across Alabama</h2>
+    <p class="sub" id="alertsSub">Every watch, warning and advisory the National Weather Service has active in the state, most urgent first.</p>
+    <ul class="alerts" id="alertList"></ul>
+  </div>
+</section>
+
+<section class="band" id="week" style="padding-top:0">
+  <div class="wrap">
+    <h2 id="weekTitle">The next seven days</h2>
+    <p class="sub">Change the county at the top of the page and this follows.</p>
+    <ul class="week" id="weekList"></ul>
+  </div>
+</section>
+
+<section class="band dark" id="watch">
+  <div class="wrap">
+    <h2>Watch on the screen you have</h2>
+    <p class="sub">The channel streams around the clock on TV, phone and the web.</p>
+    <ul class="screens">
+      <li><h3>Roku</h3><p>Search for Alabama Weather Network in the Roku channel store.</p></li>
+      <li><h3>Apple TV</h3><p>Search for Alabama Weather Network in the App Store on your Apple TV.</p></li>
+      <li><h3>Amazon Fire TV</h3><p>Search for Alabama Weather Network from the Fire TV home screen.</p></li>
+      <li><h3>iPhone and iPad</h3><p>Live coverage, radar, alerts and forecasts in one app.</p><a href="https://apps.apple.com/app/id6748039126">Get the iPhone app</a></li>
+      <li><h3>Android</h3><p>Live coverage, radar, alerts and forecasts in one app.</p><a href="https://play.google.com/store/apps/details?id=com.awn.wx">Get the Android app</a></li>
+      <li><h3>Right here</h3><p>The live stream plays in any browser, on a phone or a laptop.</p><a href="https://alabamaweathernetwork.com/">Watch live</a></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="onair">
+  <div class="wrap">
+    <h2>What's on</h2>
+    <p class="sub">Useful, accurate weather on the quiet days, and wall-to-wall coverage on the loud ones.</p>
+    <dl class="onair">
+      <div><dt>Live severe weather coverage</dt><dd>Tornado warnings, flash flood emergencies, hurricanes and other high-impact weather, anywhere in the state, with James Spann and the team.</dd></div>
+      <div><dt>Forecasts for all 67 counties</dt><dd>Every county gets the same attention, whatever its population, including the ones no local TV station covers.</dd></div>
+      <div><dt>SpannCams</dt><dd>Live pictures from high-definition sky cameras across Alabama.</dd></div>
+      <div><dt>Skywatchers</dt><dd>A statewide team of Skywatchers reporting what the weather is doing where they live.</dd></div>
+      <div><dt>WeatherBrains</dt><dd>The weekly podcast for people who love weather, available in the app.</dd></div>
+      <div><dt>Alabama on blue-sky days</dt><dd>Features about the state for the days when the radar is empty.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p><strong>Design concept by Williams Digital.</strong> This is a preview, not the Alabama Weather Network's official website.</p>
+    <p>Alerts and forecasts on this page come live from the National Weather Service (api.weather.gov). Radar is the NEXRAD composite served by the Iowa Environmental Mesonet. In an emergency, rely on official warnings and a NOAA Weather Radio.</p>
+  </div>
+</footer>
+
+<script>
+const GEO={"w":600.0,"h":886.9,"bbox":[-88.75,30.05,-84.65,35.15],"counties":[{"f":"001","n":"Autauga","d":"M268.3,432.3L298.2,432.8L297.7,425.0L341.8,424.7L342.3,476.6L335.5,477.2L335.0,482.1L329.7,487.9L324.5,489.0L322.9,484.6L312.4,482.7L311.9,477.3L306.6,478.6L302.4,486.4L298.2,485.1L297.2,477.7L288.8,479.2L289.3,488.5L285.6,494.2L283.0,488.5L283.0,483.3L278.8,478.2L281.9,473.9L276.7,469.4L269.8,454.4L270.9,449.1L268.3,432.3Z","c":[32.508,-86.664]},{"f":"003","n":"Baldwin","d":"M108.6,776.5L106.0,764.6L111.7,754.4L118.0,751.7L112.8,745.8L112.3,741.4L120.7,732.9L114.9,727.2L114.9,720.2L118.6,713.3L113.3,706.2L118.6,696.2L113.8,693.5L118.6,693.3L117.5,688.1L122.2,689.1L129.1,684.2L134.9,673.8L141.2,672.6L137.5,668.4L144.3,670.0L151.1,669.0L156.9,676.1L165.8,679.1L165.8,722.2L168.5,722.2L170.0,727.8L163.2,745.0L164.3,748.4L176.3,760.3L177.9,766.4L196.8,778.3L198.4,788.6L190.5,803.9L192.1,812.1L202.6,819.7L193.2,824.9L189.0,837.2L184.2,839.4L187.9,843.0L180.0,846.9L160.1,852.1L139.1,855.7L109.6,856.3L119.1,850.2L125.4,854.1L143.8,850.0L145.4,845.0L137.5,837.8L133.8,831.4L123.3,824.3L119.6,810.9L124.3,799.8L122.8,788.5L119.1,781.3L108.6,776.5Z","c":[30.766,-87.696]},{"f":"005","n":"Barbour","d":"M452.6,568.6L453.7,563.2L460.5,554.5L462.1,548.9L473.6,547.8L473.6,545.4L486.3,545.1L486.3,523.6L488.9,522.3L510.9,522.1L521.4,537.1L541.4,536.9L539.8,549.5L537.2,558.3L529.8,569.0L528.3,575.7L530.4,586.1L530.4,589.0L527.2,587.3L518.8,592.6L517.2,599.5L487.8,598.8L487.8,614.0L439.5,614.1L444.2,606.8L443.7,600.3L446.9,591.6L451.6,585.5L449.5,572.8L452.6,568.6Z","c":[31.883,-85.399]},{"f":"007","n":"Bibb","d":"M194.2,373.3L209.4,372.9L210.5,357.5L214.7,350.8L226.8,351.2L226.8,339.7L233.6,333.4L241.0,335.4L246.7,330.9L252.0,331.0L252.5,345.1L260.4,346.4L260.4,356.7L265.6,362.7L273.5,365.3L274.0,402.3L253.0,402.3L209.4,403.2L209.4,395.6L194.2,395.7L194.2,373.3Z","c":[33.039,-87.15]},{"f":"009","n":"Blount","d":"M261.4,224.7L267.7,222.0L267.2,215.7L273.0,214.4L282.4,207.3L286.7,208.2L299.8,193.2L299.3,185.8L304.5,185.2L306.6,181.4L314.5,179.3L326.6,156.1L336.0,154.9L342.3,164.3L358.1,182.7L353.9,193.0L353.9,202.4L348.1,210.5L354.9,210.3L352.3,219.7L342.9,228.6L318.2,234.4L317.6,240.8L307.7,240.7L291.4,227.7L273.0,227.2L263.0,232.1L261.4,224.7Z","c":[34.012,-86.633]},{"f":"011","n":"Bullock","d":"M414.3,500.0L420.1,497.2L423.2,507.5L485.2,507.0L486.3,522.3L488.9,522.3L486.3,523.6L486.3,545.1L473.6,545.4L473.6,547.8L462.1,548.9L460.5,554.5L453.7,563.2L452.6,568.6L433.2,568.6L433.2,553.5L419.5,553.5L418.0,539.6L402.7,538.8L402.7,504.2L404.3,500.5L414.3,500.0Z","c":[32.086,-85.704]},{"f":"013","n":"Butler","d":"M277.2,554.4L337.1,553.9L337.1,599.8L336.6,607.7L329.2,607.7L329.2,630.3L299.8,630.6L279.8,630.4L275.6,626.7L269.8,611.8L269.8,590.7L269.8,577.2L269.3,554.4L277.2,554.4Z","c":[31.744,-86.678]},{"f":"015","n":"Calhoun","d":"M392.8,227.4L403.3,223.5L406.9,214.8L416.9,216.3L416.9,209.9L424.8,207.5L440.6,211.2L440.6,205.4L471.5,207.6L471.0,210.2L471.0,219.3L460.5,219.1L455.8,221.7L455.8,226.6L463.1,226.8L463.1,234.4L455.3,239.5L455.3,261.1L452.6,264.9L440.0,269.5L440.0,277.3L432.1,277.1L432.7,272.0L403.3,271.9L399.1,269.3L398.5,261.4L395.4,256.8L381.2,255.7L381.2,250.5L395.9,241.3L392.8,227.4Z","c":[33.762,-85.836]},{"f":"017","n":"Chambers","d":"M462.1,355.2L514.6,355.1L521.4,396.5L526.2,401.3L524.1,406.6L530.9,413.4L529.8,417.1L507.3,418.1L505.7,420.7L462.1,421.1L462.1,355.2Z","c":[32.918,-85.357]},{"f":"019","n":"Cherokee","d":"M473.6,108.9L481.0,150.1L487.3,186.0L490.5,206.3L476.3,207.5L471.0,210.2L471.5,207.6L440.6,205.4L441.1,201.8L432.1,182.5L433.2,178.2L425.8,180.8L425.3,165.2L425.3,157.4L430.6,158.3L450.0,140.3L455.8,136.2L464.2,123.5L464.2,115.9L473.6,108.9Z","c":[34.233,-85.621]},{"f":"021","n":"Chilton","d":"M253.0,402.3L274.0,402.3L273.5,365.3L273.5,361.4L281.9,362.0L312.9,361.7L321.3,370.6L326.6,370.3L327.1,386.2L332.3,395.7L336.6,397.5L335.5,406.2L347.6,416.8L341.8,417.2L341.8,424.7L297.7,425.0L298.2,432.8L268.3,432.3L253.6,432.5L253.6,421.0L253.0,402.3Z","c":[32.867,-86.698]},{"f":"023","n":"Choctaw","d":"M40.3,566.2L46.6,508.2L48.2,494.2L120.1,493.7L107.0,498.2L108.6,515.5L104.4,522.6L103.3,533.5L99.7,537.1L92.3,538.6L92.8,544.8L99.1,549.5L99.7,555.0L91.8,556.5L97.0,561.4L90.7,564.4L89.2,571.4L83.4,578.9L88.6,590.8L94.4,589.3L97.0,600.1L41.9,600.3L40.3,566.2Z","c":[32.005,-88.202]},{"f":"025","n":"Clarke","d":"M99.1,549.5L158.5,549.3L158.5,569.0L165.3,570.4L165.3,577.8L182.6,577.5L180.0,580.1L180.5,600.4L173.2,600.4L173.2,625.5L165.3,632.2L173.7,638.6L171.6,646.6L164.8,650.3L162.7,647.8L152.7,651.9L150.1,661.9L145.9,658.7L141.2,664.5L144.3,670.0L137.5,668.4L141.2,672.6L134.9,673.8L129.1,684.2L122.2,689.1L117.5,688.1L118.0,679.3L111.7,676.6L116.5,675.1L115.4,666.7L123.3,665.5L124.9,655.4L118.0,656.4L122.8,647.9L123.3,636.3L119.1,630.9L107.0,625.6L99.1,618.3L96.5,607.1L97.0,600.1L94.4,589.3L88.6,590.8L83.4,578.9L89.2,571.4L90.7,564.4L97.0,561.4L91.8,556.5L99.7,555.0L99.1,549.5Z","c":[31.589,-87.841]},{"f":"027","n":"Clay","d":"M424.3,287.1L421.6,291.0L434.3,292.2L436.9,287.1L454.7,287.7L453.7,317.4L453.2,355.4L405.9,355.5L401.2,358.2L401.2,355.7L377.0,355.7L377.0,339.9L384.9,340.0L385.4,322.4L405.4,322.7L405.9,307.4L413.8,305.0L413.8,294.9L416.4,294.9L416.4,287.1L424.3,287.1Z","c":[33.294,-85.908]},{"f":"029","n":"Cleburne","d":"M424.3,287.1L432.1,277.1L440.0,277.3L440.0,269.5L452.6,264.9L455.3,261.1L455.3,239.5L463.1,234.4L463.1,226.8L455.8,226.6L455.8,221.7L460.5,219.1L471.0,219.3L471.0,210.2L476.3,207.5L490.5,206.3L492.0,217.1L499.4,260.4L504.1,290.0L497.3,288.3L454.7,287.7L436.9,287.1L434.3,292.2L421.6,291.0L424.3,287.1Z","c":[33.717,-85.587]},{"f":"031","n":"Coffee","d":"M373.8,645.2L373.8,629.5L381.2,628.2L381.2,614.3L433.2,614.3L433.2,687.5L374.4,688.2L373.8,645.2Z","c":[31.405,-85.993]},{"f":"033","n":"Colbert","d":"M95.5,44.8L103.9,42.3L117.0,49.1L121.2,60.0L133.8,71.1L138.0,72.7L149.0,70.4L152.7,65.6L166.4,61.1L170.6,57.5L179.5,55.3L193.7,60.8L195.3,66.5L193.7,76.6L190.0,78.9L191.1,85.0L183.2,91.1L178.4,101.4L89.2,98.9L95.5,44.8Z","c":[34.737,-87.778]},{"f":"035","n":"Conecuh","d":"M269.8,590.7L269.8,611.8L275.6,626.7L279.8,630.4L299.8,630.6L299.8,645.8L303.5,645.8L305.0,657.5L299.8,661.7L299.8,688.2L290.3,690.0L290.3,676.3L193.7,676.4L198.4,669.4L203.7,666.4L212.6,651.9L222.6,642.7L225.7,641.9L231.5,631.3L236.2,610.1L247.8,603.8L248.8,596.8L257.8,596.8L269.8,590.7Z","c":[31.468,-87.046]},{"f":"037","n":"Coosa","d":"M326.6,370.3L327.6,358.5L330.8,356.0L377.0,355.7L401.2,355.7L401.2,358.2L401.2,416.5L347.6,416.8L335.5,406.2L336.6,397.5L332.3,395.7L327.1,386.2L326.6,370.3Z","c":[32.929,-86.264]},{"f":"039","n":"Covington","d":"M299.8,630.6L329.2,630.3L343.9,630.0L344.4,643.3L349.2,637.0L352.8,637.0L361.2,629.8L361.8,642.5L363.9,644.9L373.8,645.2L374.4,688.2L374.9,722.8L345.5,722.8L301.9,722.6L299.8,721.6L299.8,688.2L299.8,661.7L305.0,657.5L303.5,645.8L299.8,645.8L299.8,630.6Z","c":[31.261,-86.445]},{"f":"041","n":"Crenshaw","d":"M337.1,553.9L343.4,554.1L342.9,539.0L358.1,539.0L358.1,553.9L374.4,553.6L377.0,559.9L375.4,576.9L373.3,584.3L380.7,584.1L380.7,606.4L375.9,614.4L381.2,614.3L381.2,628.2L373.8,629.5L373.8,645.2L363.9,644.9L361.8,642.5L361.2,629.8L352.8,637.0L349.2,637.0L344.4,643.3L343.9,630.0L329.2,630.3L329.2,607.7L336.6,607.7L337.1,599.8L337.1,553.9Z","c":[31.745,-86.323]},{"f":"043","n":"Cullman","d":"M234.1,201.2L239.9,201.4L239.9,147.9L239.9,145.3L317.1,147.0L332.3,147.3L336.0,154.9L326.6,156.1L314.5,179.3L306.6,181.4L304.5,185.2L299.3,185.8L299.8,193.2L286.7,208.2L282.4,207.3L273.0,214.4L267.2,215.7L267.7,222.0L261.4,224.7L255.1,223.3L255.1,219.3L242.5,219.1L244.1,216.3L239.9,207.0L234.1,201.2Z","c":[34.086,-86.802]},{"f":"045","n":"Dale","d":"M433.2,614.3L439.5,614.1L487.8,614.0L487.8,666.9L487.8,672.0L477.8,671.8L477.8,678.8L460.5,674.3L451.6,674.9L444.8,687.8L433.2,687.5L433.2,614.3Z","c":[31.407,-85.603]},{"f":"047","n":"Dallas","d":"M186.9,494.3L194.2,494.2L194.2,463.9L239.4,462.8L244.1,454.4L244.1,448.6L249.9,443.5L248.8,439.8L253.6,421.0L253.6,432.5L268.3,432.3L270.9,449.1L269.8,454.4L276.7,469.4L281.9,473.9L278.8,478.2L283.0,483.3L283.0,488.5L278.2,490.6L281.4,494.6L276.7,498.4L277.2,503.1L284.0,508.7L269.3,508.7L269.8,539.4L229.9,539.6L228.3,532.9L222.0,530.2L217.8,522.3L215.2,522.7L208.4,513.2L202.6,513.5L198.9,506.1L191.1,501.1L186.9,501.7L186.9,494.3Z","c":[32.388,-87.141]},{"f":"049","n":"DeKalb","d":"M393.8,117.3L401.7,116.5L433.7,91.4L447.4,70.5L452.1,68.7L456.8,55.3L463.7,50.3L470.5,91.6L471.5,97.5L473.6,108.9L464.2,115.9L464.2,123.5L455.8,136.2L450.0,140.3L430.6,158.3L425.3,157.4L425.3,165.2L387.0,165.1L386.5,125.6L393.8,117.3Z","c":[34.53,-85.811]},{"f":"051","n":"Elmore","d":"M347.6,416.8L401.2,416.5L420.1,416.6L415.3,429.9L419.0,435.2L418.0,442.9L419.0,462.1L421.1,465.3L418.0,470.0L406.4,468.9L399.1,474.8L395.9,477.2L383.8,472.4L374.4,471.9L371.2,465.2L363.9,460.6L354.9,470.7L357.0,476.3L351.8,472.5L343.9,473.6L342.3,476.6L341.8,424.7L341.8,417.2L347.6,416.8Z","c":[32.581,-86.143]},{"f":"053","n":"Escambia","d":"M165.8,679.1L174.2,682.1L184.8,676.4L193.7,676.4L290.3,676.3L290.3,690.0L299.8,688.2L299.8,721.6L301.9,722.6L287.7,722.2L232.0,721.9L168.5,722.2L165.8,722.2L165.8,679.1Z","c":[31.128,-87.152]},{"f":"055","n":"Etowah","d":"M358.1,182.7L374.9,168.2L387.0,167.6L387.0,165.1L425.3,165.2L425.8,180.8L433.2,178.2L432.1,182.5L441.1,201.8L440.6,205.4L440.6,211.2L424.8,207.5L416.9,209.9L416.9,216.3L406.9,214.8L403.3,223.5L392.8,227.4L388.6,224.1L385.9,216.8L381.7,217.5L378.0,212.7L378.0,206.0L373.3,202.0L365.4,206.0L361.8,201.8L354.9,210.3L348.1,210.5L353.9,202.4L353.9,193.0L358.1,182.7Z","c":[34.022,-86.054]},{"f":"057","n":"Fayette","d":"M117.0,213.9L163.2,214.7L163.2,222.3L178.4,223.0L179.0,253.5L194.2,254.1L194.2,269.2L163.7,267.9L163.7,272.9L158.5,273.1L158.5,283.2L133.3,282.6L117.5,282.8L117.0,213.9Z","c":[33.721,-87.687]},{"f":"059","n":"Franklin","d":"M87.1,119.5L89.2,98.9L178.4,101.4L178.4,147.0L163.2,146.5L123.3,145.6L84.4,144.2L87.1,119.5Z","c":[34.443,-87.852]},{"f":"061","n":"Geneva","d":"M374.4,688.2L433.2,687.5L444.8,687.8L477.8,686.9L477.3,722.2L475.7,722.3L397.5,722.9L374.9,722.8L374.4,688.2Z","c":[31.097,-85.838]},{"f":"063","n":"Greene","d":"M84.4,374.7L88.1,367.2L103.3,368.2L106.0,362.9L114.4,360.3L119.6,354.2L133.3,347.2L134.3,370.9L152.2,370.8L151.1,372.7L148.0,384.8L142.7,386.5L144.8,390.1L138.5,391.7L134.3,401.6L135.9,409.6L128.5,415.2L138.0,416.9L134.3,423.8L139.6,423.4L140.6,434.0L147.5,434.4L145.9,437.6L137.0,437.6L139.1,441.6L146.4,441.3L148.5,445.5L140.6,446.5L137.0,456.5L131.2,455.2L124.9,444.7L130.1,445.0L130.6,439.8L123.8,440.8L120.1,437.9L113.3,441.6L101.8,444.7L98.1,440.1L101.2,435.9L101.8,426.7L98.1,428.9L92.8,425.9L97.0,424.4L93.9,413.7L98.6,413.1L99.1,407.8L94.4,408.9L90.2,402.9L83.9,403.6L87.1,399.5L83.4,396.2L79.2,386.9L83.9,385.7L84.4,374.7Z","c":[32.839,-87.96]},{"f":"065","n":"Hale","d":"M151.1,372.7L194.2,373.3L194.2,395.7L194.2,403.4L186.9,403.4L186.9,433.7L179.5,433.8L179.5,464.0L149.6,464.2L149.6,456.5L137.0,456.5L140.6,446.5L148.5,445.5L146.4,441.3L139.1,441.6L137.0,437.6L145.9,437.6L147.5,434.4L140.6,434.0L139.6,423.4L134.3,423.8L138.0,416.9L128.5,415.2L135.9,409.6L134.3,401.6L138.5,391.7L144.8,390.1L142.7,386.5L148.0,384.8L151.1,372.7Z","c":[32.744,-87.647]},{"f":"067","n":"Henry","d":"M487.8,614.0L487.8,598.8L517.2,599.5L518.8,592.6L527.2,587.3L530.4,589.0L530.4,600.8L540.4,613.8L541.9,631.8L538.3,640.3L539.3,646.7L535.1,658.7L535.6,668.1L522.5,668.2L487.8,666.9L487.8,614.0Z","c":[31.54,-85.232]},{"f":"069","n":"Houston","d":"M487.8,666.9L522.5,668.2L535.6,668.1L531.9,673.6L534.6,681.2L533.0,689.3L543.5,702.9L545.1,708.6L548.2,721.6L477.3,722.2L477.8,686.9L444.8,687.8L451.6,674.9L460.5,674.3L477.8,678.8L477.8,671.8L487.8,672.0L487.8,666.9Z","c":[31.156,-85.357]},{"f":"071","n":"Jackson","d":"M357.0,27.6L422.2,28.1L460.0,28.8L463.7,50.3L456.8,55.3L452.1,68.7L447.4,70.5L433.7,91.4L401.7,116.5L393.8,117.3L389.6,118.9L388.0,109.2L380.7,109.3L380.7,95.7L354.4,95.7L349.7,89.9L350.2,72.1L352.8,67.4L352.3,58.0L354.4,55.4L351.3,48.1L359.1,35.7L364.4,35.5L357.0,27.6Z","c":[34.729,-85.971]},{"f":"073","n":"Jefferson","d":"M216.8,284.7L228.9,277.3L226.2,273.2L229.9,267.1L242.5,264.7L242.5,259.6L247.8,259.8L250.4,254.4L252.5,239.5L260.4,237.1L263.0,232.1L273.0,227.2L291.4,227.7L307.7,240.7L317.6,240.8L322.9,240.8L325.5,248.4L325.5,259.8L321.8,266.1L321.8,276.4L326.6,278.9L326.6,282.8L320.3,283.8L314.0,292.6L304.5,292.8L297.2,301.5L292.4,301.6L288.8,310.1L280.9,311.2L280.9,316.1L273.5,316.1L260.4,327.3L258.8,331.0L252.0,331.0L246.7,330.9L246.7,326.0L232.5,320.6L227.3,311.6L222.0,310.3L222.0,305.2L214.7,297.3L206.8,294.6L207.9,288.3L214.2,289.4L216.8,284.7Z","c":[33.545,-86.928]},{"f":"075","n":"Lamar","d":"M73.4,244.4L79.2,189.9L111.7,190.9L111.7,196.0L117.0,196.1L117.0,213.9L117.5,282.8L69.7,281.0L73.4,244.4Z","c":[33.791,-88.11]},{"f":"077","n":"Lauderdale","d":"M111.7,25.1L167.4,25.4L223.1,26.1L225.2,26.3L224.7,58.1L215.2,65.4L217.8,68.1L212.6,69.5L205.8,61.5L193.7,60.8L179.5,55.3L170.6,57.5L166.4,61.1L152.7,65.6L149.0,70.4L138.0,72.7L133.8,71.1L121.2,60.0L117.0,49.1L103.9,42.3L95.5,44.8L87.1,39.6L80.2,26.9L80.2,24.6L111.7,25.1Z","c":[34.87,-87.706]},{"f":"079","n":"Lawrence","d":"M178.4,101.4L183.2,91.1L191.1,85.0L190.0,78.9L193.7,76.6L195.3,66.5L193.7,60.8L205.8,61.5L212.6,69.5L217.8,68.1L223.6,67.2L235.7,74.1L241.0,80.7L239.9,145.3L239.9,147.9L178.4,147.0L178.4,101.4Z","c":[34.55,-87.317]},{"f":"081","n":"Lee","d":"M462.1,421.1L505.7,420.7L507.3,418.1L529.8,417.1L533.5,435.6L536.7,442.0L545.6,453.4L548.2,459.1L539.8,459.5L540.4,465.5L499.9,466.2L500.4,476.4L485.2,476.6L484.7,461.3L477.3,461.3L452.1,449.1L446.9,444.1L446.9,426.5L449.5,423.8L459.5,423.7L462.1,421.1Z","c":[32.581,-85.35]},{"f":"083","n":"Limestone","d":"M225.2,26.3L279.8,27.5L287.7,27.5L287.7,60.5L286.7,104.3L269.8,99.2L241.0,80.7L235.7,74.1L223.6,67.2L217.8,68.1L215.2,65.4L224.7,58.1L225.2,26.3Z","c":[34.775,-87.032]},{"f":"085","n":"Lowndes","d":"M283.0,488.5L285.6,494.2L289.3,488.5L288.8,479.2L297.2,477.7L298.2,485.1L302.4,486.4L306.6,478.6L311.9,477.3L312.4,482.7L322.9,484.6L324.5,489.0L329.7,487.9L332.9,490.1L331.3,498.4L342.9,505.2L342.9,539.0L343.4,554.1L337.1,553.9L277.2,554.4L277.2,539.4L269.8,539.4L269.3,508.7L284.0,508.7L277.2,503.1L276.7,498.4L281.4,494.6L278.2,490.6L283.0,488.5Z","c":[32.184,-86.657]},{"f":"087","n":"Macon","d":"M399.1,474.8L406.4,468.9L418.0,470.0L421.1,465.3L419.0,462.1L432.1,461.9L432.1,446.7L444.2,446.7L446.9,444.1L452.1,449.1L477.3,461.3L484.7,461.3L485.2,476.6L485.2,507.0L423.2,507.5L420.1,497.2L414.3,500.0L403.8,489.4L399.1,474.8Z","c":[32.414,-85.729]},{"f":"089","n":"Madison","d":"M287.7,27.5L356.0,27.6L364.4,35.5L359.1,35.7L351.3,48.1L354.4,55.4L352.3,58.0L352.8,67.4L350.2,72.1L349.7,89.9L354.4,95.7L358.1,99.2L352.8,111.3L345.0,109.8L340.2,116.5L333.9,117.3L324.5,112.8L321.8,105.0L319.2,99.9L312.4,99.6L305.0,104.0L303.5,99.5L296.6,98.6L292.4,103.4L286.7,104.3L287.7,60.5L287.7,27.5Z","c":[34.734,-86.526]},{"f":"091","n":"Marengo","d":"M120.1,493.7L113.8,487.9L102.8,482.2L104.9,472.4L116.5,465.5L122.2,457.7L131.2,458.2L131.2,455.2L137.0,456.5L149.6,456.5L149.6,464.2L179.5,464.0L179.5,494.3L186.9,494.3L186.9,501.7L179.5,503.4L179.5,524.7L164.8,524.8L164.8,546.8L158.5,549.3L99.1,549.5L92.8,544.8L92.3,538.6L99.7,537.1L103.3,533.5L104.4,522.6L108.6,515.5L107.0,498.2L120.1,493.7Z","c":[32.261,-87.796]},{"f":"093","n":"Marion","d":"M79.7,184.9L84.4,144.2L123.3,145.6L163.2,146.5L163.2,199.6L163.2,214.7L117.0,213.9L117.0,196.1L111.7,196.0L111.7,190.9L79.2,189.9L79.7,184.9Z","c":[34.118,-87.922]},{"f":"095","n":"Marshall","d":"M321.8,105.0L324.5,112.8L333.9,117.3L340.2,116.5L345.0,109.8L352.8,111.3L358.1,99.2L354.4,95.7L380.7,95.7L380.7,109.3L388.0,109.2L389.6,118.9L393.8,117.3L386.5,125.6L387.0,165.1L387.0,167.6L374.9,168.2L358.1,182.7L342.3,164.3L336.0,154.9L332.3,147.3L317.1,147.0L317.1,135.5L321.8,105.0Z","c":[34.349,-86.321]},{"f":"097","n":"Mobile","d":"M61.3,854.7L90.7,850.0L91.3,846.3L98.6,852.3L93.9,856.5L88.6,854.1L79.2,854.4L68.7,856.9L61.3,854.7ZM46.6,701.8L61.3,701.8L61.3,696.8L106.0,696.6L111.2,691.5L113.8,693.5L118.6,696.2L113.3,706.2L118.6,713.3L114.9,720.2L114.9,727.2L120.7,732.9L112.3,741.4L112.8,745.8L118.0,751.7L111.7,754.4L106.0,764.6L108.6,776.5L100.7,783.4L101.8,789.1L97.0,797.6L97.6,803.7L94.4,808.5L93.9,830.0L89.7,839.9L81.8,840.5L82.3,835.1L71.8,829.1L63.9,831.5L61.3,828.1L51.9,831.4L49.2,767.7L47.7,722.0L46.6,701.8Z","c":[30.698,-88.178]},{"f":"099","n":"Monroe","d":"M182.6,577.5L220.5,577.1L224.7,577.7L269.8,577.2L269.8,590.7L257.8,596.8L248.8,596.8L247.8,603.8L236.2,610.1L231.5,631.3L225.7,641.9L222.6,642.7L212.6,651.9L203.7,666.4L198.4,669.4L193.7,676.4L184.8,676.4L174.2,682.1L165.8,679.1L156.9,676.1L151.1,669.0L144.3,670.0L141.2,664.5L145.9,658.7L150.1,661.9L152.7,651.9L162.7,647.8L164.8,650.3L171.6,646.6L173.7,638.6L165.3,632.2L173.2,625.5L173.2,600.4L180.5,600.4L180.0,580.1L182.6,577.5Z","c":[31.53,-87.346]},{"f":"101","n":"Montgomery","d":"M342.3,476.6L343.9,473.6L351.8,472.5L357.0,476.3L354.9,470.7L363.9,460.6L371.2,465.2L374.4,471.9L383.8,472.4L395.9,477.2L399.1,474.8L403.8,489.4L414.3,500.0L404.3,500.5L402.7,504.2L402.7,538.8L403.3,553.5L374.4,553.6L358.1,553.9L358.1,539.0L342.9,539.0L342.9,505.2L331.3,498.4L332.9,490.1L329.7,487.9L335.0,482.1L335.5,477.2L342.3,476.6Z","c":[32.233,-86.208]},{"f":"103","n":"Morgan","d":"M241.0,80.7L269.8,99.2L286.7,104.3L292.4,103.4L296.6,98.6L303.5,99.5L305.0,104.0L312.4,99.6L319.2,99.9L321.8,105.0L317.1,135.5L317.1,147.0L239.9,145.3L241.0,80.7Z","c":[34.495,-86.831]},{"f":"105","n":"Perry","d":"M194.2,395.7L209.4,395.6L209.4,403.2L253.0,402.3L253.6,421.0L248.8,439.8L249.9,443.5L244.1,448.6L244.1,454.4L239.4,462.8L194.2,463.9L194.2,494.2L186.9,494.3L179.5,494.3L179.5,464.0L179.5,433.8L186.9,433.7L186.9,403.4L194.2,403.4L194.2,395.7Z","c":[32.591,-87.27]},{"f":"107","n":"Pickens","d":"M65.0,323.7L69.7,281.0L117.5,282.8L133.3,282.6L133.3,347.2L119.6,354.2L114.4,360.3L106.0,362.9L103.3,368.2L88.1,367.2L84.4,374.7L59.7,375.4L65.0,323.7Z","c":[33.263,-88.091]},{"f":"109","n":"Pike","d":"M374.4,553.6L403.3,553.5L402.7,538.8L418.0,539.6L419.5,553.5L433.2,553.5L433.2,568.6L452.6,568.6L449.5,572.8L451.6,585.5L446.9,591.6L443.7,600.3L444.2,606.8L439.5,614.1L433.2,614.3L381.2,614.3L375.9,614.4L380.7,606.4L380.7,584.1L373.3,584.3L375.4,576.9L377.0,559.9L374.4,553.6Z","c":[31.834,-85.928]},{"f":"111","n":"Randolph","d":"M454.7,287.7L497.3,288.3L504.1,290.0L505.7,299.5L514.1,351.4L514.6,355.1L462.1,355.2L453.2,355.4L453.7,317.4L454.7,287.7Z","c":[33.301,-85.443]},{"f":"113","n":"Russell","d":"M485.2,476.6L500.4,476.4L499.9,466.2L540.4,465.5L539.8,459.5L548.2,459.1L549.3,468.9L554.0,474.3L551.4,482.1L548.8,491.8L558.2,496.0L564.5,501.9L560.3,507.6L553.5,509.7L554.5,513.3L547.2,516.4L540.4,524.2L541.4,536.9L521.4,537.1L510.9,522.1L488.9,522.3L486.3,522.3L485.2,507.0L485.2,476.6Z","c":[32.286,-85.163]},{"f":"117","n":"Shelby","d":"M252.0,331.0L258.8,331.0L260.4,327.3L273.5,316.1L280.9,316.1L280.9,311.2L288.8,310.1L292.4,301.6L297.2,301.5L304.5,292.8L314.0,292.6L320.3,283.8L326.6,282.8L326.6,278.9L331.8,278.9L331.8,286.5L347.1,286.5L347.1,305.9L352.3,312.5L348.6,315.5L350.2,322.5L345.0,326.0L339.2,324.8L339.7,330.4L333.9,334.8L335.0,338.7L328.7,342.7L335.0,352.1L330.8,356.0L327.6,358.5L326.6,370.3L321.3,370.6L312.9,361.7L281.9,362.0L273.5,361.4L273.5,365.3L265.6,362.7L260.4,356.7L260.4,346.4L252.5,345.1L252.0,331.0Z","c":[33.282,-86.685]},{"f":"115","n":"St. Clair","d":"M354.9,210.3L361.8,201.8L365.4,206.0L373.3,202.0L378.0,206.0L378.0,212.7L381.7,217.5L385.9,216.8L388.6,224.1L392.8,227.4L395.9,241.3L381.2,250.5L381.2,255.7L372.3,254.0L377.0,259.2L375.4,270.7L370.2,271.6L374.4,279.4L368.1,287.9L361.2,285.0L357.0,295.2L347.1,305.9L347.1,286.5L331.8,286.5L331.8,278.9L326.6,278.9L321.8,276.4L321.8,266.1L325.5,259.8L325.5,248.4L322.9,240.8L317.6,240.8L318.2,234.4L342.9,228.6L352.3,219.7L354.9,210.3Z","c":[33.69,-86.312]},{"f":"119","n":"Sumter","d":"M52.9,447.3L56.1,417.8L58.7,386.2L59.7,375.4L84.4,374.7L83.9,385.7L79.2,386.9L83.4,396.2L87.1,399.5L83.9,403.6L90.2,402.9L94.4,408.9L99.1,407.8L98.6,413.1L93.9,413.7L97.0,424.4L92.8,425.9L98.1,428.9L101.8,426.7L101.2,435.9L98.1,440.1L101.8,444.7L113.3,441.6L120.1,437.9L123.8,440.8L130.6,439.8L130.1,445.0L124.9,444.7L131.2,455.2L131.2,458.2L122.2,457.7L116.5,465.5L104.9,472.4L102.8,482.2L113.8,487.9L120.1,493.7L48.2,494.2L52.9,447.3Z","c":[32.652,-88.137]},{"f":"121","n":"Talladega","d":"M347.1,305.9L357.0,295.2L361.2,285.0L368.1,287.9L374.4,279.4L370.2,271.6L375.4,270.7L377.0,259.2L372.3,254.0L381.2,255.7L395.4,256.8L398.5,261.4L399.1,269.3L403.3,271.9L432.7,272.0L432.1,277.1L424.3,287.1L416.4,287.1L416.4,294.9L413.8,294.9L413.8,305.0L405.9,307.4L405.4,322.7L385.4,322.4L384.9,340.0L377.0,339.9L377.0,355.7L330.8,356.0L335.0,352.1L328.7,342.7L335.0,338.7L333.9,334.8L339.7,330.4L339.2,324.8L345.0,326.0L350.2,322.5L348.6,315.5L352.3,312.5L347.1,305.9Z","c":[33.396,-86.149]},{"f":"123","n":"Tallapoosa","d":"M401.2,358.2L405.9,355.5L453.2,355.4L462.1,355.2L462.1,421.1L459.5,423.7L449.5,423.8L446.9,426.5L446.9,444.1L444.2,446.7L432.1,446.7L432.1,461.9L419.0,462.1L418.0,442.9L419.0,435.2L415.3,429.9L420.1,416.6L401.2,416.5L401.2,358.2Z","c":[32.8,-85.801]},{"f":"125","n":"Tuscaloosa","d":"M133.3,282.6L158.5,283.2L158.5,273.1L163.7,272.9L163.7,267.9L194.2,269.2L209.4,271.7L209.4,284.4L216.8,284.7L214.2,289.4L207.9,288.3L206.8,294.6L214.7,297.3L222.0,305.2L222.0,310.3L227.3,311.6L232.5,320.6L246.7,326.0L246.7,330.9L241.0,335.4L233.6,333.4L226.8,339.7L226.8,351.2L214.7,350.8L210.5,357.5L209.4,372.9L194.2,373.3L151.1,372.7L152.2,370.8L134.3,370.9L133.3,347.2L133.3,282.6Z","c":[33.307,-87.452]},{"f":"127","n":"Walker","d":"M163.2,199.6L183.2,200.6L234.1,201.2L239.9,207.0L244.1,216.3L242.5,219.1L255.1,219.3L255.1,223.3L261.4,224.7L263.0,232.1L260.4,237.1L252.5,239.5L250.4,254.4L247.8,259.8L242.5,259.6L242.5,264.7L229.9,267.1L226.2,273.2L228.9,277.3L216.8,284.7L209.4,284.4L209.4,271.7L194.2,269.2L194.2,254.1L179.0,253.5L178.4,223.0L163.2,222.3L163.2,214.7L163.2,199.6Z","c":[33.758,-87.294]},{"f":"129","n":"Washington","d":"M41.9,600.3L97.0,600.1L96.5,607.1L99.1,618.3L107.0,625.6L119.1,630.9L123.3,636.3L122.8,647.9L118.0,656.4L124.9,655.4L123.3,665.5L115.4,666.7L116.5,675.1L111.7,676.6L118.0,679.3L117.5,688.1L118.6,693.3L113.8,693.5L111.2,691.5L106.0,696.6L61.3,696.8L61.3,701.8L46.6,701.8L44.0,646.0L41.9,600.3Z","c":[31.407,-88.18]},{"f":"131","n":"Wilcox","d":"M158.5,549.3L164.8,546.8L164.8,524.8L179.5,524.7L179.5,503.4L186.9,501.7L191.1,501.1L198.9,506.1L202.6,513.5L208.4,513.2L215.2,522.7L217.8,522.3L222.0,530.2L228.3,532.9L229.9,539.6L269.8,539.4L277.2,539.4L277.2,554.4L269.3,554.4L269.8,577.2L224.7,577.7L220.5,577.1L182.6,577.5L165.3,577.8L165.3,570.4L158.5,569.0L158.5,549.3Z","c":[32.048,-87.261]},{"f":"133","n":"Winston","d":"M163.2,146.5L178.4,147.0L239.9,147.9L239.9,201.4L234.1,201.2L183.2,200.6L163.2,199.6L163.2,146.5Z","c":[34.15,-87.373]}]};
+(function(){
+"use strict";
+const $=s=>document.querySelector(s);
+const NS="http://www.w3.org/2000/svg";
+const TZ="America/Chicago";
+const HAZ={tor:{c:"#E5352B",n:"Tornado",w:6},trop:{c:"#D94FD0",n:"Tropical",w:5},svr:{c:"#F5A623",n:"Severe storm",w:4},fld:{c:"#19A58C",n:"Flood",w:3},win:{c:"#7C8CFF",n:"Winter and cold",w:2},oth:{c:"#9FB2C6",n:"Other",w:1}};
+const byFips={};GEO.counties.forEach(c=>byFips[c.f]=c);
+let alerts=[],countyTop={},selected=null,showAlerts=true,fcToken=0;
+
+function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]))}
+function fmtTime(iso){if(!iso)return"";const d=new Date(iso),n=new Date();
+  const day=new Intl.DateTimeFormat("en-US",{timeZone:TZ,weekday:"long"}).format(d);
+  const today=new Intl.DateTimeFormat("en-US",{timeZone:TZ,weekday:"long"}).format(n);
+  const t=new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric",minute:"2-digit"}).format(d).replace(":00","");
+  return (day===today&&d-n<864e5)?t:day+" "+t}
+function classify(ev){
+  const h=/Tornado/i.test(ev)?"tor":/Hurricane|Tropical|Storm Surge/i.test(ev)?"trop":/Thunderstorm/i.test(ev)?"svr":/Flood|Hydrologic/i.test(ev)?"fld":/Winter|Snow|Ice|Freez|Frost|Cold|Blizzard|Chill/i.test(ev)?"win":"oth";
+  const t=/Warning|Emergency/i.test(ev)?3:/Watch/i.test(ev)?2:1;
+  return{h,t,rank:t*10+HAZ[h].w}}
+function plural(n,w){return n+" "+(n===1?w:(w==="county"?"counties":w+"s"))}
+
+/* ---------- map ---------- */
+const svg=$("#stateMap");svg.setAttribute("viewBox","0 0 "+GEO.w+" "+GEO.h);
+const gBase=svg.querySelector(".base"),gFill=svg.querySelector(".fills"),gLine=svg.querySelector(".lines"),gCity=svg.querySelector(".cities");
+const fillEl={},lineEl={};
+let defs="";
+Object.keys(HAZ).forEach(k=>{defs+='<pattern id="hatch-'+k+'" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3.2" height="7" fill="'+HAZ[k].c+'"/></pattern>'});
+$("#defs").innerHTML=defs;
+GEO.counties.forEach(c=>{
+  const b=document.createElementNS(NS,"path");b.setAttribute("d",c.d);gBase.appendChild(b);
+  const f=document.createElementNS(NS,"path");f.setAttribute("d",c.d);f.setAttribute("fill","none");gFill.appendChild(f);fillEl[c.f]=f;
+  const l=document.createElementNS(NS,"path");l.setAttribute("d",c.d);l.setAttribute("tabindex","0");l.setAttribute("role","button");l.setAttribute("aria-label",c.n+" County");
+  l.addEventListener("mouseenter",()=>readout(c.f));
+  l.addEventListener("mouseleave",()=>readout(selected));
+  l.addEventListener("focus",()=>readout(c.f));
+  l.addEventListener("click",()=>pick(c.f,true));
+  l.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick(c.f,true)}});
+  gLine.appendChild(l);lineEl[c.f]=l;
+});
+const kx=GEO.w/(GEO.bbox[2]-GEO.bbox[0]),ky=GEO.h/(GEO.bbox[3]-GEO.bbox[1]);
+[["Huntsville",34.73,-86.585,1],["Birmingham",33.52,-86.81,1],["Tuscaloosa",33.21,-87.57,-1],["Montgomery",32.377,-86.3,1],["Auburn",32.61,-85.48,-1],["Dothan",31.223,-85.39,-1],["Mobile",30.695,-88.04,1]].forEach(c=>{
+  const x=(c[2]-GEO.bbox[0])*kx,y=(GEO.bbox[3]-c[1])*ky;
+  const d=document.createElementNS(NS,"circle");d.setAttribute("cx",x);d.setAttribute("cy",y);d.setAttribute("r",3.4);gCity.appendChild(d);
+  const t=document.createElementNS(NS,"text");t.textContent=c[0];t.setAttribute("y",y+4.5);
+  if(c[3]>0){t.setAttribute("x",x+8)}else{t.setAttribute("x",x-8);t.setAttribute("text-anchor","end")}
+  gCity.appendChild(t);
+});
+$("#legendHaz").innerHTML=Object.keys(HAZ).map(k=>'<li><span class="sw" style="background:'+HAZ[k].c+'"></span>'+HAZ[k].n+'</li>').join("");
+
+function paint(){
+  GEO.counties.forEach(c=>{
+    const a=countyTop[c.f],el=fillEl[c.f];
+    if(!a||!showAlerts){el.setAttribute("fill","none");return}
+    if(a.t===3){el.setAttribute("fill",HAZ[a.h].c);el.setAttribute("fill-opacity",".78")}
+    else if(a.t===2){el.setAttribute("fill","url(#hatch-"+a.h+")");el.setAttribute("fill-opacity","1")}
+    else{el.setAttribute("fill",HAZ[a.h].c);el.setAttribute("fill-opacity",".26")}
+  });
+}
+function countyAlerts(f){return alerts.filter(a=>a.fips.indexOf(f)>-1)}
+function readout(f){
+  const el=$("#readout");
+  if(!f){el.textContent="Tap a county for its alerts and forecast.";return}
+  const list=countyAlerts(f),c=byFips[f];
+  el.innerHTML="<span><b>"+esc(c.n)+" County.</b> "+(list.length?list.slice(0,3).map(a=>esc(a.event)+(a.end?" until "+fmtTime(a.end):"")).join(". ")+(list.length>3?". "+(list.length-3)+" more below.":"."):"No active alerts.")+"</span>";
+}
+function loadRadar(){
+  const b=GEO.bbox,im=$("#radarImg");
+  im.setAttribute("width",GEO.w);im.setAttribute("height",GEO.h);
+  const u="https://mesonet.agron.iastate.edu/cgi-bin/wms/nexrad/n0q.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=nexrad-n0q-900913&STYLES=&SRS=EPSG:4326&BBOX="+b.join(",")+"&WIDTH=900&HEIGHT="+Math.round(900*GEO.h/GEO.w)+"&FORMAT=image/png&TRANSPARENT=true&t="+Math.floor(Date.now()/3e5);
+  im.setAttribute("href",u);
+}
+function toggle(btn,fn){btn.addEventListener("click",()=>{const on=btn.getAttribute("aria-pressed")!=="true";btn.setAttribute("aria-pressed",on);fn(on)})}
+toggle($("#lyRadar"),on=>{$("#radarImg").style.display=on?"":"none"});
+toggle($("#lyAlerts"),on=>{showAlerts=on;paint()});
+
+/* ---------- alerts ---------- */
+function setSky(){
+  const hr=+new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric",hourCycle:"h23"}).format(new Date());
+  let s=hr<5||hr>=19?"night":hr<7?"dawn":hr<17?"day":"dusk";
+  if(alerts.some(a=>a.t>=2&&(a.h==="tor"||a.h==="svr"||a.h==="trop"||a.h==="fld")))s= s==="night"?"night":"storm";
+  $("#sky").dataset.sky=s;
+}
+function renderAlerts(){
+  countyTop={};
+  alerts.forEach(a=>a.fips.forEach(f=>{if(!countyTop[f]||countyTop[f].rank<a.rank)countyTop[f]=a}));
+  paint();readout(selected);setSky();
+  const n=Object.keys(countyTop).length,top=alerts[0];
+  const chip=$("#ribChip");
+  if(!alerts.length){
+    $("#ribText").textContent="No active weather alerts in Alabama right now.";chip.style.background="#3E7C4F";
+    $("#nowLine").innerHTML="<b>All clear</b><span>No watches, warnings or advisories in any of the 67 counties.</span>";
+    $("#alertList").innerHTML="";$("#alertList").insertAdjacentHTML("beforebegin",'<p class="calm" id="calm">Nothing is in effect. When the National Weather Service issues a watch, warning or advisory for any Alabama county, it appears here within a minute.</p>');
+  }else{
+    const same=alerts.filter(a=>a.event===top.event),set={};same.forEach(a=>a.fips.forEach(f=>set[f]=1));
+    const ends=same.map(a=>a.end).filter(Boolean).sort().pop();
+    $("#ribText").textContent=top.event+" for "+plural(Object.keys(set).length,"county")+(ends?" until "+fmtTime(ends):"")+".";
+    chip.style.background=HAZ[top.h].c;
+    $("#nowLine").innerHTML="<b>"+plural(alerts.length,"alert")+"</b><span>in effect across "+plural(n,"county")+" right now.</span>";
+    const old=$("#calm");if(old)old.remove();
+    $("#alertList").innerHTML=alerts.map(a=>{
+      const names=a.fips.map(f=>byFips[f].n).sort();
+      const where=names.length>10?names.slice(0,10).join(", ")+" and "+(names.length-10)+(names.length-10===1?" more county":" more counties"):names.join(", ")+(names.length===1?" County":" counties");
+      return '<li class="alert t'+a.t+'" style="border-left-color:'+HAZ[a.h].c+'"><h3>'+esc(a.event)+'</h3><span class="until">'+(a.end?"Until "+fmtTime(a.end):"Until further notice")+'</span><p class="where">'+esc(where)+'</p><details><summary>Read the full statement</summary><pre>'+esc((a.headline?a.headline+"\n\n":"")+(a.desc||"")+(a.instr?"\n\n"+a.instr:""))+'</pre></details></li>'}).join("");
+  }
+  if(selected)renderCountyAlerts();
+}
+function loadAlerts(){
+  return fetch("https://api.weather.gov/alerts/active?area=AL",{headers:{Accept:"application/geo+json"}}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(j=>{
+    const now=Date.now(),seen={};
+    alerts=(j.features||[]).map(f=>{const p=f.properties,k=classify(p.event||"");
+      const fips=((p.geocode&&p.geocode.SAME)||[]).filter(s=>s.slice(0,3)==="001").map(s=>s.slice(3)).filter(s=>byFips[s]);
+      return{id:p.id,event:p.event,end:p.ends||p.expires,headline:p.headline,desc:p.description,instr:p.instruction,fips:fips.filter((v,i,a)=>a.indexOf(v)===i),h:k.h,t:k.t,rank:k.rank,status:p.status,type:p.messageType}})
+     .filter(a=>a.fips.length&&a.status==="Actual"&&a.type!=="Cancel"&&(!a.end||new Date(a.end)>now)&&!seen[a.id]&&(seen[a.id]=1))
+     .sort((a,b)=>b.rank-a.rank||b.fips.length-a.fips.length);
+    renderAlerts();
+    $("#stamp").innerHTML="Updated "+fmtTime(new Date().toISOString())+" Central. Alerts from the National Weather Service. Radar from the Iowa Environmental Mesonet.";
+  }).catch(()=>{
+    $("#ribText").textContent="Live alerts did not load. Check weather.gov for current warnings.";
+    $("#nowLine").innerHTML="<span>Live alerts did not load. The page tries again every minute.</span>";
+    setSky();
+  });
+}
+
+/* ---------- county forecast ---------- */
+const sel=$("#countySel");
+sel.innerHTML=GEO.counties.map(c=>'<option value="'+c.f+'">'+esc(c.n)+" County</option>").join("");
+sel.addEventListener("change",()=>pick(sel.value,false));
+function renderCountyAlerts(){
+  const host=document.getElementById("cAlerts");if(!host)return;
+  const list=countyAlerts(selected);
+  host.innerHTML=list.map(a=>'<li><span class="sw'+(a.t===2?" watch":"")+'" style="'+(a.t===2?"background:repeating-linear-gradient(135deg,"+HAZ[a.h].c+" 0 3px,transparent 3px 6px)":"background:"+HAZ[a.h].c+(a.t===1?";opacity:.6":""))+'"></span>'+esc(a.event)+(a.end?" until "+fmtTime(a.end):"")+"</li>").join("");
+}
+function pick(f,fromMap){
+  if(!byFips[f])return;
+  if(selected&&lineEl[selected])lineEl[selected].classList.remove("sel");
+  selected=f;sel.value=f;
+  const l=lineEl[f];l.classList.add("sel");gLine.appendChild(l);
+  try{localStorage.setItem("awn-county",f)}catch(e){}
+  readout(f);loadForecast(f);
+}
+function getJSON(u){return fetch(u,{headers:{Accept:"application/geo+json"}}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()})}
+function loadForecast(f){
+  const c=byFips[f],my=++fcToken,body=$("#countyBody");
+  body.innerHTML='<p class="cmsg">Loading the forecast for '+esc(c.n)+" County</p>";
+  $("#weekTitle").textContent="The next seven days in "+c.n+" County";
+  $("#weekList").innerHTML="";
+  getJSON("https://api.weather.gov/points/"+c.c[0]+","+c.c[1]).then(p=>Promise.all([getJSON(p.properties.forecastHourly),getJSON(p.properties.forecast)])).then(r=>{
+    if(my!==fcToken)return;
+    const hrs=r[0].properties.periods,days=r[1].properties.periods,h0=hrs[0];
+    const hf=new Intl.DateTimeFormat("en-US",{timeZone:TZ,hour:"numeric"});
+    body.innerHTML='<div class="cnow"><div class="temp">'+h0.temperature+'°</div><p>'+esc(h0.shortForecast)+'<small>Wind '+esc(h0.windDirection||"")+" "+esc(h0.windSpeed||"calm")+(h0.relativeHumidity&&h0.relativeHumidity.value!=null?", humidity "+h0.relativeHumidity.value+"%":"")+'</small></p></div><ul class="calerts" id="cAlerts"></ul><ul class="hours" aria-label="Next 10 hours">'+
+      hrs.slice(1,11).map(h=>{const pop=h.probabilityOfPrecipitation&&h.probabilityOfPrecipitation.value;return"<li>"+hf.format(new Date(h.startTime)).replace(" ","&nbsp;")+"<b>"+h.temperature+"°</b><i>"+(pop?pop+"%":"&nbsp;")+"</i></li>"}).join("")+"</ul>";
+    renderCountyAlerts();
+    const out=[];
+    for(let i=0;i<days.length&&out.length<7;i++){const d=days[i];if(!d.isDaytime&&i>0)continue;const n=d.isDaytime?days[i+1]:null;const pop=d.probabilityOfPrecipitation&&d.probabilityOfPrecipitation.value;
+      out.push('<li><div class="d">'+esc(d.name.replace(/^This /,""))+'</div><div class="hl">'+d.temperature+'°</div><div class="lo">'+(n?"Low "+n.temperature+"°":d.isDaytime?"":"Overnight low")+'</div><p>'+esc(d.shortForecast)+'</p>'+(pop?'<span class="pop">'+pop+'% chance of rain</span>':"")+"</li>")}
+    $("#weekList").innerHTML=out.join("");
+  }).catch(()=>{
+    if(my!==fcToken)return;
+    body.innerHTML='<p class="cmsg">The National Weather Service forecast for '+esc(c.n)+' County did not load.<br><button class="btn" id="fcRetry">Try again</button></p><ul class="calerts" id="cAlerts"></ul>';
+    renderCountyAlerts();
+    $("#fcRetry").addEventListener("click",()=>loadForecast(f));
+    $("#weekList").innerHTML='<li style="grid-column:1/-1">The seven-day forecast did not load. Use Try again at the top of the page.</li>';
+  });
+}
+
+/* ---------- start ---------- */
+$("#menuBtn").addEventListener("click",function(){const o=$("#nav").classList.toggle("open");this.setAttribute("aria-expanded",o)});
+$("#nav").addEventListener("click",e=>{if(e.target.tagName==="A"){$("#nav").classList.remove("open");$("#menuBtn").setAttribute("aria-expanded","false")}});
+setSky();loadRadar();
+let saved=null;try{saved=localStorage.getItem("awn-county")}catch(e){}
+loadAlerts().then(()=>pick(byFips[saved]?saved:"073",false));
+setInterval(loadAlerts,60000);setInterval(loadRadar,300000);setInterval(setSky,300000);
+})();
+</script>
+</body>
+</html>
