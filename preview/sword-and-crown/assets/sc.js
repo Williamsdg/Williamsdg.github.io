@@ -77,6 +77,22 @@
   drawer && $$('a', drawer).forEach(function (a) { a.addEventListener('click', function () { setDrawer(false); }); });
   d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && drawer && !drawer.hidden) setDrawer(false); });
 
+  /* ── header search (Elana, 2026-12-07): the magnifier opens a bar under the
+     header; it submits to search.html?q=… An empty search stays put. ── */
+  var sBar = $('#siteSearch'), sBtn = $('[data-search-open]');
+  function setSearch(open) {
+    if (!sBar) return;
+    sBar.hidden = !open;
+    sBtn && sBtn.setAttribute('aria-expanded', String(open));
+    if (open) { var i = $('input', sBar); i && i.focus(); } else { sBtn && sBtn.focus(); }
+  }
+  sBtn && sBtn.addEventListener('click', function () { setSearch(sBar.hidden); });
+  $$('[data-search-close]').forEach(function (b) { b.addEventListener('click', function () { setSearch(false); }); });
+  d.addEventListener('keydown', function (e) { if (e.key === 'Escape' && sBar && !sBar.hidden) setSearch(false); });
+  $$('form[data-site-search]').forEach(function (f) {
+    f.addEventListener('submit', function (e) { var i = f.querySelector('input[name="q"]'); if (!i || !i.value.trim()) { e.preventDefault(); i && i.focus(); } });
+  });
+
   /* ── reveals + blade rules ────────────────────── */
   var io = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
     es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });

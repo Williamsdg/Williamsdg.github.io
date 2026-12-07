@@ -72,6 +72,8 @@
     var img = p.image ? pic(p.image, p.title, [400, 600, 900], '(max-width:700px) 50vw, (max-width:1100px) 33vw, 320px', true) : '';
     var sub = [p.specs.cap_construction, p.specs.length, p.specs.colour]
       .filter(Boolean).join(' · ') || p.specs.size_range || p.type || '';
+    /* the brand leads the line for the lines she carries (Elana, 2026-12-07), not for her own pieces */
+    if (p.vendor && !isOwnBrand(p.vendor)) sub = p.vendor + (sub ? ' · ' + sub : '');
     var price = p.available
       ? (p.price != null ? money(p.price) : 'price on request')
       : 'Sold out';
@@ -103,6 +105,62 @@
     var tags = (p.tags || []).map(function (t) { return String(t).toLowerCase().trim(); });
     var has = function (w) { return type === w || type === w + 's' || tags.indexOf(w) > -1 || tags.indexOf(w + 's') > -1; };
     return has('topper') ? 'toppers' : has('wig') ? 'wigs' : 'other';
+  }
+
+  /* ── keyword search (Elana, 2026-12-07) ───────────────────────────
+     Every search box matches WORDS, wherever a shopper would expect them:
+     the title, the brand, her department names, product type and tags,
+     colour and size options, spec fields and the description. So "blue"
+     finds every blue piece and "eminence" every Eminence product.
+     Every word typed must match. A word also matches its plural and any
+     longer word that starts with it ("cap" finds caps), except words of
+     three letters or fewer, which match whole ("red" never finds "reduce"). */
+  var STOP = { a: 1, an: 1, the: 1, and: 1, or: 1, of: 1, for: 1, to: 1, in: 1, on: 1, with: 1, my: 1, is: 1, at: 1, by: 1 };
+  function fold(s) {
+    return ' ' + String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+  }
+  function stem(w) {
+    if (w.length > 4 && /ies$/.test(w)) return w.slice(0, -3);              // accessories → accessor
+    if (w.length > 4 && /(s|sh|ch|x|z)es$/.test(w)) return w.slice(0, -2);   // lashes → lash
+    if (w.length > 3 && /[^s]s$/.test(w)) return w.slice(0, -1);            // caps → cap
+    return w;
+  }
+  /* the query as a list of matchers; [] when there is nothing to search for */
+  function terms(q) {
+    return fold(q).trim().split(' ').filter(function (w) { return w && !STOP[w]; }).map(function (w) {
+      var s = stem(w);
+      return s.length <= 3
+        ? { w: w, re: new RegExp(' (' + s + '|' + s + 's|' + s + 'es) ') }
+        : { w: w, re: new RegExp(' ' + s) };
+    });
+  }
+  function isOwnBrand(v) { return /^sword (and|&) crown/i.test(String(v || '').trim()); }
+  /* a product's searchable text, by how strongly a hit there counts */
+  function fields(p) {
+    var C = window.SC_CATALOG;
+    var dept = (C && C.trail(p).map(function (t) { return t.name; }).join(' ')) || '';
+    var kind = catOf(p);
+    if (kind === 'wigs') dept += ' wig wigs';
+    if (kind === 'toppers') dept += ' topper toppers';
+    var opts = (p.options || []).map(function (o) { return o.name + ' ' + (o.values || []).join(' '); }).join(' ');
+    var specs = Object.keys(p.specs || {}).map(function (k) { return p.specs[k]; }).join(' ');
+    return [
+      [fold(p.title), 8], [fold(p.vendor), 7], [fold(dept), 5],
+      [fold(p.type + ' ' + (p.tags || []).join(' ')), 4], [fold(opts + ' ' + specs), 3], [fold(p.description), 1]
+    ];
+  }
+  /* 0 = no match; otherwise higher is better */
+  function scoreProduct(p, ts) {
+    if (!ts.length) return 0;
+    var f = p._f || (p._f = fields(p)), total = 0;
+    for (var i = 0; i < ts.length; i++) {
+      var best = 0;
+      for (var j = 0; j < f.length; j++) if (f[j][1] > best && ts[i].re.test(f[j][0])) best = f[j][1];
+      if (!best) return 0;
+      total += best;
+    }
+    return total;
   }
 
   function emptyState(what) {
@@ -365,9 +423,8 @@
 
     function rowsNow() {
       var rows = all.filter(inCat);
-      if (st.q) rows = rows.filter(function (p) {
-        return ((p.title || '') + ' ' + (p.type || '') + ' ' + (p.tags || []).join(' ')).toLowerCase().indexOf(st.q) > -1;
-      });
+      var ts = st.q ? terms(st.q) : [];
+      if (ts.length) rows = rows.filter(function (p) { return scoreProduct(p, ts) > 0; });
       if (st.size) rows = rows.filter(function (p) { return sizesOf(p).indexOf(st.size) > -1; });
       if (st.max != null) rows = rows.filter(function (p) { return p.price == null || p.price <= st.max; });
       if (st.stock) rows = rows.filter(function (p) { return p.available; });
@@ -632,6 +689,7 @@
             (imgs.length > 1 ? '<p class="prod-count" id="pCount" aria-live="polite">1 / ' + imgs.length + '</p>' : '') +
           '</div>' +
           '<div class="prod-info">' +
+            (p.vendor && !isOwnBrand(p.vendor) ? '<p class="prod-brand">' + esc(p.vendor) + '</p>' : '') +
             '<h1 class="d2">' + esc(p.title) + '</h1>' +
             '<p class="prod-price" id="pPrice"></p>' +
             '<p class="prod-sold" id="pSold" hidden>Sold out</p>' +
@@ -759,6 +817,114 @@
     S.products(null).then(function (rows) { fillDoors(tiles, rows); });
   }
 
+  /* ── search.html: products from Shopify + the site's own pages ──────
+     Products: every piece Shopify publishes, wigs included, scored by
+     scoreProduct. Pages: assets/sc-search-index.json, one entry per section
+     of every public page, written by ~/.config/wd/sc-search-index.py (and
+     rewritten on every launch build). */
+  function searchPage() {
+    var host = document.getElementById('searchResults');
+    if (!host) return;
+    var input = document.getElementById('searchQ'), sum = document.getElementById('searchSum');
+    var q = (new URLSearchParams(location.search).get('q') || '').trim().slice(0, 120);
+    if (input) input.value = q;
+    var ts = terms(q);
+    if (!ts.length) {
+      sum.textContent = q ? 'Try a different word.' : 'Search for a product, a brand, a colour or a topic.';
+      if (input) input.focus();
+      return;
+    }
+    document.title = q + ' — Search — Sword & Crown Salon and Studio';
+    function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+    host.innerHTML =
+      '<section class="srch-sec" id="srchProducts"><h2 class="d3">Products</h2><p class="srch-wait">Searching the shop&hellip;</p></section>' +
+      '<section class="srch-sec" id="srchPages"><h2 class="d3">On the site</h2><p class="srch-wait">Searching the site&hellip;</p></section>';
+    var nP = null, nG = null;
+    sum.textContent = 'Searching for “' + q + '”…';
+    function summary() {
+      if (nP === null || nG === null) return;
+      var parts = [];
+      if (nP) parts.push(plural(nP, 'product'));
+      if (nG) parts.push(plural(nG, 'page'));
+      sum.textContent = parts.length
+        ? parts.join(' and ') + ' for “' + q + '”'
+        :'Nothing matches “' + q + '”. Try fewer words or another spelling.';
+    }
+
+    var PAGE = 24;
+    (S.live ? S.products(null) : Promise.resolve(null)).then(function (rows) {
+      var sec = document.getElementById('srchProducts');
+      if (rows === null) { sec.innerHTML = '<h2 class="d3">Products</h2>' + failState(); nP = 0; summary(); return; }
+      var hits = rows.map(function (p) { return { p: p, s: scoreProduct(p, ts) }; })
+        .filter(function (x) { return x.s > 0; })
+        .sort(function (a, b) { return b.s - a.s || (b.p.available ? 1 : 0) - (a.p.available ? 1 : 0); })
+        .map(function (x) { return x.p; });
+      nP = hits.length;
+      if (!hits.length) { sec.hidden = true; summary(); return; }
+      sec.innerHTML = '<h2 class="d3">Products <span class="srch-n">' + hits.length + '</span></h2>' +
+        '<div class="shop-row srch-grid"></div><div class="shop-more"><button type="button" class="btn ghost">Show more</button></div>';
+      var grid = sec.querySelector('.srch-grid'), more = sec.querySelector('.shop-more'), shown = 0;
+      function paint() {
+        grid.insertAdjacentHTML('beforeend', hits.slice(shown, shown + PAGE).map(card).join(''));
+        shown = Math.min(shown + PAGE, hits.length);
+        more.hidden = shown >= hits.length;
+      }
+      more.querySelector('button').addEventListener('click', paint);
+      paint(); summary();
+    });
+
+    /* a short excerpt around the first hit, with every hit marked */
+    var hitRe = new RegExp('\\b(' + ts.map(function (t) { var s = stem(t.w); return s.length <= 3 ? s + '(?:e?s)?\\b' : s; }).join('|') + ')', 'gi');
+    function snippet(text) {
+      text = String(text || '');
+      hitRe.lastIndex = 0;
+      var m = hitRe.exec(text), at = m ? m.index : 0;
+      var from = Math.max(0, text.lastIndexOf(' ', Math.max(0, at - 70)));
+      var to = text.indexOf(' ', Math.min(text.length, at + 150)); if (to < 0) to = text.length;
+      var cut = (from > 0 ? '…' : '') + text.slice(from, to).trim() + (to < text.length ? '…' : '');
+      /* escape each piece separately, so a hit can never land inside an entity */
+      var out = '', last = 0;
+      cut.replace(hitRe, function (m, g, off) {
+        out += esc(cut.slice(last, off)) + '<mark>' + esc(m) + '</mark>'; last = off + m.length; return m;
+      });
+      return out + esc(cut.slice(last));
+    }
+    fetch('assets/sc-search-index.json?v=' + (window.SC_SEARCH_V || '1'))
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; })
+      .then(function (idx) {
+        var sec = document.getElementById('srchPages');
+        if (!idx || !idx.sections) { sec.hidden = true; nG = 0; summary(); return; }
+        var perPage = {}, hits = [];
+        idx.sections.forEach(function (s) {
+          var f = s._f || (s._f = [[fold(s.h), 6], [fold(s.t), 4], [fold(s.x), 1]]), total = 0;
+          for (var i = 0; i < ts.length; i++) {
+            var best = 0;
+            for (var j = 0; j < f.length; j++) if (f[j][1] > best && ts[i].re.test(f[j][0])) best = f[j][1];
+            if (!best) return;
+            total += best;
+          }
+          hits.push({ s: s, sc: total });
+        });
+        hits.sort(function (a, b) { return b.sc - a.sc; });
+        hits = hits.filter(function (h) {
+          var page = h.s.u.split('#')[0];
+          perPage[page] = (perPage[page] || 0) + 1;
+          return perPage[page] <= 3;
+        }).slice(0, 24);
+        nG = hits.length;
+        if (!hits.length) { sec.hidden = true; summary(); return; }
+        sec.innerHTML = '<h2 class="d3">On the site <span class="srch-n">' + hits.length + '</span></h2><ol class="srch-pages">' +
+          hits.map(function (h) {
+            var s = h.s, same = s.h === s.t;
+            return '<li><a href="' + esc(s.u) + '">' +
+              (same ? '' : '<span class="srch-where">' + esc(s.t) + '</span>') +
+              '<b>' + esc(s.h) + '</b><span class="srch-snip">' + snippet(s.x) + '</span></a></li>';
+          }).join('') + '</ol>';
+        summary();
+      });
+  }
+
   function ready(fn) {
     if (document.readyState !== 'loading') fn();
     else document.addEventListener('DOMContentLoaded', fn);
@@ -777,5 +943,6 @@
     product();
     home();
     styleTiles();
+    searchPage();
   });
 })();

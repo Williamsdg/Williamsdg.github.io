@@ -39,7 +39,9 @@ window.SC_CATALOG = (function () {
     ] },
     { key: 'products', name: 'Products', short: 'Products', subs: [
       { key: 'hair-care', name: 'Hair Care' }, { key: 'makeup', name: 'Makeup' }, { key: 'makeup-bags', name: 'Makeup Bags' },
-      { key: 'hair-regrowth', name: 'Hair Regrowth' }, { key: 'hair-tools', name: 'Hair Tools' }
+      { key: 'hair-regrowth', name: 'Hair Regrowth' }, { key: 'hair-tools', name: 'Hair Tools' },
+      /* Skincare (Elana, 2026-12-07): her Eminence and Kapyderm skincare, tagged "skincare" in Shopify */
+      { key: 'skincare', name: 'Skincare' }
     ] },
     { key: 'jewelry', name: 'Jewelry', short: 'Jewelry', subs: [
       { key: 'earrings', name: 'Earrings' }, { key: 'necklaces', name: 'Necklaces' }, { key: 'bracelets', name: 'Bracelets' },
@@ -63,13 +65,15 @@ window.SC_CATALOG = (function () {
     'hair-accessories': 'hair-accessories', 'scrunchie': 'hair-accessories', 'clips': 'hair-accessories', 'claw-clips': 'hair-accessories',
     'bonnets': 'hair-accessories', 'hair-towel': 'hair-accessories',
     'hair-care': 'hair-care', 'hair-treatment': 'hair-care', 'makeup': 'makeup', 'makeup-bag': 'makeup-bags',
-    'cosmetic-accessories': 'makeup-bags', 'hair-regrowth': 'hair-regrowth', 'hair-tools': 'hair-tools', 'brush': 'hair-tools'
+    'cosmetic-accessories': 'makeup-bags', 'hair-regrowth': 'hair-regrowth', 'hair-tools': 'hair-tools', 'brush': 'hair-tools',
+    'skincare': 'skincare', 'skin-care': 'skincare'
   };
 
   /* her Shopify Product types → a department only */
   var TYPES = {
     'jewelry': 'jewelry', 'clothing': 'clothing', 'accessories': 'accessories', 'hair-accessories': 'hair-accessories',
-    'cosmetics': 'products', 'hair-tools': 'hair-tools', 'hair-care': 'hair-care', 'hats': 'hats', 'purse': 'purses'
+    'cosmetics': 'products', 'hair-tools': 'hair-tools', 'hair-care': 'hair-care', 'hats': 'hats', 'purse': 'purses',
+    'skincare': 'skincare', 'skin-care': 'skincare'
   };
 
   /* explicit placements by handle — the ones she named on 2026-10-28 and the

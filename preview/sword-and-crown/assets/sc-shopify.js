@@ -109,6 +109,7 @@ window.SCShop = (function () {
       descriptionHtml: node.descriptionHtml || '',
       type: node.productType || '',
       tags: node.tags || [],
+      vendor: node.vendor || '',
       available: !!node.availableForSale,
       stock: node.totalInventory,
       price: price ? Number(price.amount) : null,
