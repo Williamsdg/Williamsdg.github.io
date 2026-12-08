@@ -37,7 +37,7 @@
     ['forms-and-permits','Forms & Permits','forms-and-permits.html',false],['contact','Contact Us','contact.html',false],['history','History','history.html',false],
     ['elected-officials','Mayor & Board of Aldermen','elected-officials.html',false],['staff','Town Staff','staff.html',false],['ordinances','Ordinances','ordinances.html',false],
     ['financial-transparency','Financial Transparency','financial-transparency.html',false],['news','News & Notices','news.html',false],['stories','Stories','stories.html',false],
-    ['calendar','Calendar','calendar.html',false],['explore','Business Directory','explore.html',false],['make-a-payment','Make a Payment','make-a-payment.html',false]];
+    ['calendar','Calendar','calendar.html',false],['explore','Business Directory','explore.html',false],['chamber-of-commerce','Chamber of Commerce','chamber-of-commerce.html',true],['make-a-payment','Make a Payment','make-a-payment.html',false]];
   PAGES.forEach(function(p){ DEFAULTS.pages[p[0]]={lede:'',callout:'',photo:null}; });
 
   function clone(o){return JSON.parse(JSON.stringify(o));}
