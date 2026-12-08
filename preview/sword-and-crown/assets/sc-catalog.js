@@ -66,14 +66,19 @@ window.SC_CATALOG = (function () {
     'bonnets': 'hair-accessories', 'hair-towel': 'hair-accessories',
     'hair-care': 'hair-care', 'hair-treatment': 'hair-care', 'makeup': 'makeup', 'makeup-bag': 'makeup-bags',
     'cosmetic-accessories': 'makeup-bags', 'hair-regrowth': 'hair-regrowth', 'hair-tools': 'hair-tools', 'brush': 'hair-tools',
-    'skincare': 'skincare', 'skin-care': 'skincare'
+    'skincare': 'skincare', 'skin-care': 'skincare',
+    /* 2026-12-07: the Olaplex shampoos and conditioners join the rest of Olaplex
+       in Hair Care; her stickers join the Vintage Cat Sticker in Gifts */
+    'shampoo': 'hair-care', 'conditioner': 'hair-care', 'dry-shampoo': 'hair-care', 'stickers': 'gifts'
   };
 
   /* her Shopify Product types → a department only */
   var TYPES = {
     'jewelry': 'jewelry', 'clothing': 'clothing', 'accessories': 'accessories', 'hair-accessories': 'hair-accessories',
     'cosmetics': 'products', 'hair-tools': 'hair-tools', 'hair-care': 'hair-care', 'hats': 'hats', 'purse': 'purses',
-    'skincare': 'skincare', 'skin-care': 'skincare'
+    'skincare': 'skincare', 'skin-care': 'skincare',
+    /* 2026-12-07: Kapyderm scalp care sits with the other Kapyderm in Hair Care */
+    'scalp-care': 'hair-care', 'wig-shampoo-conditioner': 'hair-care', 'lip-care': 'skincare', 'sticker': 'gifts'
   };
 
   /* explicit placements by handle — the ones she named on 2026-10-28 and the
@@ -94,7 +99,10 @@ window.SC_CATALOG = (function () {
     'mom-jotter-gel-pen-set-of-3': 'gifts',
     'holiday-retro-deer-ornament-pink': 'gifts', 'elf-ornament-nifty-nyah': 'gifts', 'retro-dancing-christmas-santa-red': 'gifts',
     'gumdrop-tree-night-light-pink': 'gifts', 'extra-naughty-tumbler-gold': 'gifts', 'jingle-juice-holiday-tumbler-gold': 'gifts',
-    'festive-jotter-gel-pen-set-of-3': 'gifts', 'santa-list-holiday-mini-jotter-notebook': 'gifts'
+    'festive-jotter-gel-pen-set-of-3': 'gifts', 'santa-list-holiday-mini-jotter-notebook': 'gifts',
+    /* 2026-12-07: the last two with no tag or type. The lace spray goes beside
+       The Frontal Queen's Lace Melting Spray in Hair Tools. */
+    'star-balloon-purse': 'purses', 'lace-adhesive-spray': 'hair-tools'
   };
   /* Ceramide Hydra-Balms → Makeup: matched by title prefix because there are
      several colourways with separate handles. */
