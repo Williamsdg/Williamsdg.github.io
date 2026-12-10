@@ -174,7 +174,7 @@ function buildRolloff (label) {
 }
 
 function buildTruck (label) {
-  const g = new THREE.Group(); const W = 2.6, D = 1.4, H = 0.8, T = 0.07, FLOOR = 0.62;
+  const g = new THREE.Group(); const W = 3.0, D = 1.6, H = 0.95, T = 0.07, FLOOR = 0.62;
   const bed = new THREE.Group();
   bed.add(box(W, T, D, C.tealDeep, 0, FLOOR, 0));
   bed.add(box(W, H, T, C.teal, 0, FLOOR + H / 2, -D / 2 + T / 2));
@@ -201,7 +201,7 @@ function buildTruck (label) {
     const hub = cyl(0.17, 0.28, C.grey, x, 0.36, z, 16); hub.rotation.x = Math.PI / 2; g.add(hub);
   });
   if (label) {
-    const p = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.42), new THREE.MeshStandardMaterial({ map: labelTexture(label), roughness: 0.8 }));
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 0.5), new THREE.MeshStandardMaterial({ map: labelTexture(label), roughness: 0.8 }));
     p.position.set(0, FLOOR + H * 0.52, D / 2 + 0.045); g.add(p);
   }
   return { group: g, inner: { x: -W / 2 + T, z: -D / 2 + T, w: W - 2 * T, d: D - 2 * T }, floorY: FLOOR + T, wallTop: FLOOR + H, lift: 0 };
@@ -212,8 +212,9 @@ export async function createJunkScene (canvas, opts = {}) {
   await loadThree();
   const o = Object.assign({
     variant: 'rolloff', label: 'CLEAN SLATE', count: 16, autoDrop: true, parallax: true,
-    reducedMotion: false, mobile: false, maxItems: 28, interval: 170, startDelay: 350, onLanded: null
+    reducedMotion: false, mobile: false, maxItems: 28, interval: 170, startDelay: 350, onLanded: null, itemScale: 1
   }, opts);
+  if (o.itemScale === 1 && o.variant === 'truck') o.itemScale = 0.85;
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, o.mobile ? 1.25 : 1.75));
@@ -239,7 +240,7 @@ export async function createJunkScene (canvas, opts = {}) {
 
   const bin = o.variant === 'truck' ? buildTruck(o.label) : buildRolloff(o.label);
   bin.group.position.y = bin.lift; scene.add(bin.group);
-  const focus = new THREE.Vector3(o.variant === 'truck' ? 0.6 : 0, bin.wallTop * 0.55, 0);
+  const focus = new THREE.Vector3(o.variant === 'truck' ? 0.75 : 0, bin.wallTop * 0.55, 0);
 
   // pile model: 3x2 cells over the inner footprint
   const CX = o.variant === 'truck' ? 3 : 4, CZ = 2; const cells = new Array(CX * CZ).fill(bin.floorY + bin.lift);
@@ -255,28 +256,38 @@ export async function createJunkScene (canvas, opts = {}) {
   function spawn (type, instant) {
     type = type || pick(ITEM_TYPES);
     const it = buildItem(type); const cell = lowestCell(); const c = cellCenter(cell);
-    const jitterX = (bin.inner.w / CX - Math.min(it.w, bin.inner.w / CX)) * 0.3, jitterZ = (bin.inner.d / CZ - Math.min(it.d, bin.inner.d / CZ)) * 0.3;
-    const long = it.w > 1.25;   // couches, mattresses, rugs lie along the bin, and everything stays inside the walls
-    const fw = long ? it.w : Math.max(it.w, it.d) * 0.85, fd = long ? it.d : Math.max(it.w, it.d) * 0.85;
+    const sc = o.itemScale; it.group.scale.setScalar(sc); it.w *= sc; it.h *= sc; it.d *= sc;
+    const long = it.w > 1.25 * sc;   // couches, mattresses, rugs lie along the bin
+    const yaw = long ? (Math.random() < 0.5 ? 0 : Math.PI) + rnd(-0.18, 0.18) : rnd(0, Math.PI * 2);
+    // half-extents of the item's footprint once it is turned to its final yaw
+    const hx = Math.abs(Math.cos(yaw)) * it.w / 2 + Math.abs(Math.sin(yaw)) * it.d / 2;
+    const hz = Math.abs(Math.sin(yaw)) * it.w / 2 + Math.abs(Math.cos(yaw)) * it.d / 2;
+    const GAP = 0.04;
     const clamp = (v, lo, hi) => lo < hi ? Math.min(hi, Math.max(lo, v)) : (lo + hi) / 2;
-    const tx = clamp(c.x + rnd(-jitterX, jitterX), bin.inner.x + fw / 2, bin.inner.x + bin.inner.w - fw / 2);
-    const tz = clamp(c.z + rnd(-jitterZ, jitterZ), bin.inner.z + fd / 2, bin.inner.z + bin.inner.d - fd / 2);
+    const jitterX = (bin.inner.w / CX - Math.min(it.w, bin.inner.w / CX)) * 0.3, jitterZ = (bin.inner.d / CZ - Math.min(it.d, bin.inner.d / CZ)) * 0.3;
+    const loX = bin.inner.x + hx + GAP, hiX = bin.inner.x + bin.inner.w - hx - GAP;
+    const loZ = bin.inner.z + hz + GAP, hiZ = bin.inner.z + bin.inner.d - hz - GAP;
+    const tx = clamp(c.x + rnd(-jitterX, jitterX), loX, hiX);
+    const tz = clamp(c.z + rnd(-jitterZ, jitterZ), loZ, hiZ);
     const targetY = cells[cell] + it.h / 2;
-    cells[cell] += it.h * 0.46;
+    cells[cell] += it.h * (o.variant === 'truck' ? 0.42 : 0.46);
     // neighbours rise a little so the pile reads as a heap, not towers
     const cx = cell % CX, cz = Math.floor(cell / CX);
     for (let i = 0; i < cells.length; i++) { const ix = i % CX, iz = Math.floor(i / CX); if (i !== cell && Math.abs(ix - cx) + Math.abs(iz - cz) === 1) cells[i] = Math.max(cells[i], cells[cell] - it.h * 0.7); }
-    const yaw = long ? (Math.random() < 0.5 ? 0 : Math.PI) + rnd(-0.22, 0.22) : rnd(0, Math.PI * 2);
+    // the gate: centre height at which the item's underside is just above the rim. Above it the item may tumble;
+    // by the time it reaches it the item is upright, at its final yaw and over its landing spot.
+    const rimY = bin.wallTop + bin.lift + it.h / 2 + 0.3;
     const state = {
-      obj: it.group, h: it.h, w: it.w, type, cell, tx, tz, targetY, yaw,
+      obj: it.group, h: it.h, w: it.w, d: it.d, sc, type, cell, tx, tz, targetY, yaw, rimY,
       vy: 0, landed: false, bounces: 0, squash: 0, t: 0,
-      tumble: { x: rnd(-3, 3), z: rnd(-3, 3) }, spin: rnd(-2, 2), startX: tx + rnd(-0.6, 0.6), startZ: tz + rnd(-0.4, 0.4)
+      tumble: { x: rnd(-2.4, 2.4) * (long ? 0.5 : 1), z: rnd(-2.4, 2.4) * (long ? 0.5 : 1) }, spin: rnd(-1.6, 1.6),
+      startX: clamp(tx + rnd(-0.3, 0.3), loX, hiX), startZ: clamp(tz + rnd(-0.2, 0.2), loZ, hiZ)
     };
     if (instant) {
       it.group.position.set(tx, targetY, tz); it.group.rotation.set(0, yaw, 0); state.landed = true;
     } else {
-      it.group.position.set(state.startX, targetY + rnd(6.5, 8.5), state.startZ);
-      it.group.rotation.set(rnd(0, 6), yaw, rnd(0, 6));
+      it.group.position.set(state.startX, Math.max(targetY + 6.5, rimY + 4.2) + rnd(0, 1.8), state.startZ);
+      it.group.rotation.set(rnd(0, 6), yaw + rnd(-1.5, 1.5), rnd(0, 6));
     }
     scene.add(it.group); items.push(state);
     if (items.length > o.maxItems) { while (items.length > o.maxItems) { const old = items.shift(); scene.remove(old.obj); disposeGroup(old.obj); } rebuildCells(); }
@@ -300,25 +311,32 @@ export async function createJunkScene (canvas, opts = {}) {
 
   function stepItem (s, dt) {
     if (s.landed) {
-      if (s.squash > 0) { s.squash = Math.max(0, s.squash - dt * 5); const q = 1 - 0.14 * Math.sin(s.squash * Math.PI); s.obj.scale.set(1 + (1 - q) * 0.7, q, 1 + (1 - q) * 0.7); if (s.squash === 0) s.obj.scale.set(1, 1, 1); }
+      if (s.squash > 0) { s.squash = Math.max(0, s.squash - dt * 5); const q = 1 - 0.14 * Math.sin(s.squash * Math.PI); s.obj.scale.set(s.sc * (1 + (1 - q) * 0.7), s.sc * q, s.sc * (1 + (1 - q) * 0.7)); if (s.squash === 0) s.obj.scale.setScalar(s.sc); }
       return;
     }
     s.t += dt; s.vy -= G * dt;
     const p = s.obj.position; p.y += s.vy * dt;
-    const remain = Math.max(0, p.y - s.targetY); const k = Math.min(1, remain / 3.2);   // 1 high up, 0 at landing
-    p.x += (s.tx - p.x) * Math.min(1, dt * 3.5); p.z += (s.tz - p.z) * Math.min(1, dt * 3.5);
     const r = s.obj.rotation;
-    r.x += s.tumble.x * dt * k; r.z += s.tumble.z * dt * k; r.y += s.spin * dt * k;
-    // ease upright as the floor approaches
-    const ease = Math.min(1, dt * (2 + (1 - k) * 14));
-    r.x += (nearestFlat(r.x) - r.x) * ease * (1 - k); r.z += (nearestFlat(r.z) - r.z) * ease * (1 - k);
+    const remain = Math.max(0, p.y - s.rimY); const k = Math.min(1, remain / 2.8);   // 1 high up, 0 at the rim gate
+    if (k > 0) {
+      const lat = Math.min(1, dt * (4 + (1 - k) * 12));
+      p.x += (s.tx - p.x) * lat; p.z += (s.tz - p.z) * lat;
+      r.x += s.tumble.x * dt * k; r.z += s.tumble.z * dt * k; r.y += s.spin * dt * k;
+      const ease = Math.min(1, dt * (3 + (1 - k) * 18));
+      r.x += (nearestFlat(r.x) - r.x) * ease * (1 - k); r.z += (nearestFlat(r.z) - r.z) * ease * (1 - k);
+      r.y += wrap(s.yaw - r.y) * ease * (1 - k);
+    } else {
+      // inside the bin: locked upright, at its yaw, over its spot. Nothing can touch a wall from here down.
+      p.x = s.tx; p.z = s.tz; r.x = nearestFlat(r.x); r.z = nearestFlat(r.z); r.y = s.yaw;
+    }
     if (p.y <= s.targetY) {
-      p.y = s.targetY;
-      if (s.vy < -3.2 && s.bounces < 2) { s.vy = -s.vy * 0.28; s.bounces++; s.tumble.x *= 0.3; s.tumble.z *= 0.3; }
-      else { s.vy = 0; s.landed = true; r.x = nearestFlat(r.x); r.z = nearestFlat(r.z); s.squash = 1; if (o.onLanded) o.onLanded(s.type); }
+      p.y = s.targetY; p.x = s.tx; p.z = s.tz; r.x = nearestFlat(r.x); r.z = nearestFlat(r.z); r.y = s.yaw;
+      if (s.vy < -3.2 && s.bounces < 2) { s.vy = -s.vy * 0.28; s.bounces++; s.tumble.x = 0; s.tumble.z = 0; s.spin = 0; }
+      else { s.vy = 0; s.landed = true; s.squash = 1; if (o.onLanded) o.onLanded(s.type); }
       puff(p.x, p.z, 0.6 + s.w * 0.6);
     }
   }
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
   const nearestFlat = a => Math.round(a / (Math.PI * 2)) * (Math.PI * 2);   // settle upright (nearest full turn)
 
   function stepDust (dt) {
@@ -334,7 +352,7 @@ export async function createJunkScene (canvas, opts = {}) {
   function frame () {
     const parent = canvas.parentElement; W = Math.max(1, parent.clientWidth); Hh = Math.max(1, parent.clientHeight);
     renderer.setSize(W, Hh, false); camera.aspect = W / Hh; narrow = camera.aspect < 0.95;
-    const dist = o.variant === 'truck' ? (narrow ? 11.5 : 8.6) : (narrow ? 12.0 : 9.5);
+    const dist = o.variant === 'truck' ? (narrow ? 12.6 : 9.7) : (narrow ? 12.0 : 9.5);
     const side = o.variant === 'truck' ? 0.95 : 1.0;
     camBase.set(focus.x + dist * 0.62 * side, focus.y + dist * 0.46, focus.z + dist * 0.72);
     // on wide hero layouts push the subject right so the headline owns the left
@@ -389,7 +407,7 @@ export async function createJunkScene (canvas, opts = {}) {
   }
   renderOnce(); sync();
 
-  function settleAll () { let guard = 0; while (items.some(s => !s.landed) && guard++ < 2000) { items.forEach(s => stepItem(s, STEP)); } dust.forEach(d => { scene.remove(d.m); d.m.geometry.dispose(); d.m.material.dispose(); }); dust.length = 0; items.forEach(s => { s.squash = 0; s.obj.scale.set(1, 1, 1); }); }
+  function settleAll () { let guard = 0; while (items.some(s => !s.landed) && guard++ < 2000) { items.forEach(s => stepItem(s, STEP)); } dust.forEach(d => { scene.remove(d.m); d.m.geometry.dispose(); d.m.material.dispose(); }); dust.length = 0; items.forEach(s => { s.squash = 0; s.obj.scale.setScalar(s.sc); }); }
 
   return {
     drop (type) { if (o.reducedMotion) { spawn(type, true); renderOnce(); } else { queue.push(type || null); nextDrop = Math.min(nextDrop, elapsed); start(); } },
@@ -406,6 +424,10 @@ export async function createJunkScene (canvas, opts = {}) {
       }
     },
     count () { return items.length + queue.length; },
+    bounds () {
+      const b = new THREE.Box3();
+      return { inner: bin.inner, rim: bin.wallTop + bin.lift, dbg: { active, raf, queue: queue.length, elapsed: +elapsed.toFixed(2), nextDrop: +nextDrop.toFixed(2), onScreen, wantActive, hidden: document.hidden, acc: +acc.toFixed(3), last: Math.round(last) }, items: items.map(s => { b.setFromObject(s.obj); return { type: s.type, landed: s.landed, minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z, minY: b.min.y, maxY: b.max.y }; }) };
+    },
     settle () { settleAll(); renderOnce(); },
     setActive (v) { wantActive = v; sync(); },
     destroy () {
