@@ -103,6 +103,7 @@ var NAV=[
   {id:'missionaries',label:'Missionaries',icon:'M12 12a4 4 0 100-8 4 4 0 000 8zM4 20c0-4 4-6 8-6s8 2 8 6',soon:true},
   {id:'stories',label:'Stories',icon:'M4 5h16v14H4zM8 9h8M8 13h8M8 17h5'},
   {id:'sitetext',label:'Website Text',icon:'M4 6h16M4 11h11M4 16h6M14 20l1-3.5 5.5-5.5 2.5 2.5-5.5 5.5z',probe:true},
+  {id:'stats',label:'Website Stats',icon:'M4 20V10M10 20V4M16 20v-7M22 20H2',probe:true},
   {grp:'Operations'},
   {id:'contacts',label:'Contacts',icon:'M16 7a4 4 0 11-8 0 4 4 0 018 0zM3 21c0-4 4-6 8-6M17 15l2 2 4-4',soon:true},
   {id:'forms',label:'Forms & Applications',icon:'M9 5h6M9 9h6M9 13h4M5 3h14v18H5z',soon:true},
@@ -140,6 +141,7 @@ function go(view,arg){
   else if(v==='partners'){ $('#crumb').textContent='Mission Organizations'; renderPartners(C); }
   else if(v==='stories'){ $('#crumb').textContent='Stories'; renderStories(C); }
   else if(v==='sitetext'){ $('#crumb').textContent='Website Text'; renderSiteText(C); }
+  else if(v==='stats'){ $('#crumb').textContent='Website Stats'; renderStats(C); }
   else { $('#crumb').textContent=titleFor(v); renderShell(C,v); }
   window.scrollTo(0,0);
 }
@@ -1054,6 +1056,137 @@ function stSave(C,pg){
     .catch(function(e){ btn.disabled=false; btn.textContent='Save changes'; $('#st-err').textContent=e.message||'Saving failed. Try again.'; });
 }
 
+/* ================= WEBSITE STATS =================
+   Anonymous visit counts for the public site. The pages log one row per page view (../stats.js)
+   and atn-cc returns the totals. Needs ~/wd-atn/supabase/site-stats.sql to have been run once;
+   until then the menu item stays hidden (same idea as Website Text). */
+var WS={days:30};
+var WS_PAGES={'/':'Home','/missionaries/':'Missionaries','/team/':'Our Team','/stories/':'Stories'};
+var WS_SRC=[[/(^|\.)google\./,'Google'],[/(^|\.)bing\.com$/,'Bing'],[/(^|\.)duckduckgo\.com$/,'DuckDuckGo'],[/(^|\.)yahoo\.com$/,'Yahoo'],
+  [/(^|\.)(facebook\.com|fb\.com|fb\.me)$/,'Facebook'],[/(^|\.)instagram\.com$/,'Instagram'],[/(^|\.)(linkedin\.com|lnkd\.in)$/,'LinkedIn'],
+  [/(^|\.)(t\.co|twitter\.com|x\.com)$/,'X (Twitter)'],[/(^|\.)youtube\.com$/,'YouTube'],[/(^|\.)qgiv\.com$/,'Qgiv giving page'],
+  [/(^|\.)missionexus\.org$/,'Missio Nexus'],[/(^|\.)williamsdigital\.io$/,'Williams Digital']];
+var WS_DEV={phone:'Phone',tablet:'Tablet',desktop:'Computer'};
+function wsShowNav(){ var el=document.querySelector('.sb-item[data-view="stats"]'); if(el) el.classList.remove('hidden'); }
+function wsProbe(){ api({action:'stats',days:1}).then(function(r){ if(r&&r.stats) wsShowNav(); }).catch(function(){}); }
+function wsNum(n){ return (+n||0).toLocaleString(); }
+function wsPlural(n,one,many){ return wsNum(n)+' '+((+n===1)?one:many); }
+function wsDate(iso,opt){ var d=new Date(String(iso).slice(0,10)+'T00:00:00'); return d.toLocaleDateString(undefined,opt||{month:'short',day:'numeric'}); }
+function wsPageName(path){
+  if(WS_PAGES[path]) return WS_PAGES[path];
+  var m=/^\/stories\/\?s=(.+)$/.exec(path||'');
+  if(m){ var st=(DATA.stories||[]).filter(function(s){return s.slug===m[1];})[0]; return 'Story: '+(st?st.title:m[1].replace(/-/g,' ')); }
+  return path;
+}
+function wsSource(ref){
+  if(!ref||ref==='Direct') return 'Direct (typed the address, a text message or a bookmark)';
+  for(var i=0;i<WS_SRC.length;i++) if(WS_SRC[i][0].test(ref)) return WS_SRC[i][1];
+  return ref;
+}
+/* a round number at or above the busiest day, so the gridlines read cleanly */
+function wsNiceMax(m){
+  if(m<=4) return 4;
+  var p=Math.pow(10,Math.floor(Math.log(m)/Math.LN10)), f=m/p;
+  return (f<=1?1:f<=2?2:f<=4?4:f<=5?5:f<=8?8:10)*p;
+}
+function wsRank(rows,empty){
+  if(!rows.length) return '<div class="ws-none">'+esc(empty)+'</div>';
+  var max=Math.max.apply(null,rows.map(function(r){return r.n;}))||1;
+  return rows.map(function(r){
+    return '<div class="ws-row"><div class="ws-row-top"><span class="ws-row-lab">'+esc(r.label)+'</span><span class="ws-row-val mono">'+esc(r.val)+'</span></div>'+
+      '<div class="ws-track"><div class="ws-fill" style="width:'+Math.max(1.5,r.n/max*100).toFixed(1)+'%"></div></div></div>';
+  }).join('');
+}
+function wsHead(){
+  return '<div class="page-head ws-head"><div><h1>Website Stats</h1><p>How many people are visiting atnmissions.org, what they read and how they found you.</p></div>'+
+    '<div class="ws-range" role="group" aria-label="Time range">'+[7,30,90].map(function(n){
+      return '<button type="button" class="btn btn-sm '+(WS.days===n?'btn-dark':'btn-ghost')+'" data-days="'+n+'" aria-pressed="'+(WS.days===n)+'">'+n+' days</button>';
+    }).join('')+'</div></div>';
+}
+function renderStats(C){
+  C.innerHTML=wsHead()+'<div class="loading">Loading…</div>';
+  var want=WS.days;
+  var needStories=DATA.stories?Promise.resolve():loadOverview().catch(function(){});
+  Promise.all([api({action:'stats',days:want}),needStories]).then(function(res){
+    if(CUR.split(':')[0]!=='stats'||WS.days!==want) return;
+    var r=res[0];
+    if(!r||!r.stats){ C.innerHTML=wsHead()+'<div class="shell"><h2>Website stats are not switched on yet</h2><p>Williams Digital needs to turn on visit counting for the site. Nothing is being counted yet.</p></div>'; wsWire(C); return; }
+    wsDraw(C,r.stats);
+  }).catch(handleErr);
+}
+function wsWire(C){
+  Array.prototype.forEach.call(C.querySelectorAll('[data-days]'),function(b){
+    b.addEventListener('click',function(){ WS.days=+b.dataset.days; renderStats(C); });
+  });
+}
+function wsDraw(C,s){
+  var T=s.totals||{}, TT=s.today_totals||{}, days=s.by_day||[];
+  var visits=+T.visits||0, views=+T.views||0, fresh=+T.new_visitors||0;
+  var since=s.tracking_since?wsDate(s.tracking_since,{month:'long',day:'numeric',year:'numeric'}):'';
+  var stat=function(cls,lab,val,sub){ return '<div class="scard '+cls+'"><div class="lab">'+lab+'</div><div class="val">'+val+'</div><div class="sub">'+sub+'</div></div>'; };
+  var tiles='<div class="stat-row">'+
+    stat('accent','Visits',wsNum(visits),'in the last '+s.days+' days')+
+    stat('','Pages Viewed',wsNum(views),visits?((views/visits).toFixed(1)+' pages per visit'):'in the last '+s.days+' days')+
+    stat('','First-Time Visitors',wsNum(fresh),visits?(Math.round(fresh/visits*100)+'% of visits'):'new to the site')+
+    stat('','Today',wsNum(TT.visits),wsPlural(TT.views,'page viewed','pages viewed')+' so far')+
+  '</div>';
+
+  var body;
+  if(!views){
+    body='<div class="panel"><div class="ws-empty"><h3>No visits counted yet</h3><p>'+(since?'Counting started on '+esc(since)+'. ':'Counting starts with the first visit. ')+
+      'Numbers show up here as people visit atnmissions.org. Try a longer time range if you expected to see some.</p></div></div>';
+  } else {
+    var max=wsNiceMax(Math.max.apply(null,days.map(function(d){return +d.visits||0;})));
+    var thin=days.length>45;
+    var cols=days.map(function(d,i){
+      var v=+d.visits||0;
+      return '<div class="ws-col" data-i="'+i+'"><div class="ws-bar" style="height:'+(v/max*100).toFixed(2)+'%"></div></div>';
+    }).join('');
+    var grid=[1,.5,0].map(function(f){ return '<div class="ws-grid" style="bottom:'+(f*100)+'%"><span class="mono">'+wsNum(Math.round(max*f))+'</span></div>'; }).join('');
+    var mid=days[Math.floor((days.length-1)/2)];
+    var xl='<div class="ws-x"><span>'+esc(wsDate(days[0].d))+'</span>'+(days.length>2?'<span>'+esc(wsDate(mid.d))+'</span>':'')+'<span>Today</span></div>';
+    var table='<details class="ws-table"><summary>See the numbers for each day</summary><div class="ws-table-scroll"><table><thead><tr><th>Day</th><th class="right">Visits</th><th class="right">Pages viewed</th></tr></thead><tbody>'+
+      days.slice().reverse().map(function(d){ return '<tr><td>'+esc(wsDate(d.d,{weekday:'short',month:'short',day:'numeric'}))+'</td><td class="right mono">'+wsNum(d.visits)+'</td><td class="right mono">'+wsNum(d.views)+'</td></tr>'; }).join('')+
+      '</tbody></table></div></details>';
+    var pages=(s.pages||[]).map(function(p){ return {label:wsPageName(p.path),n:+p.views||0,val:wsNum(p.views)}; });
+    var srcMap={}, srcOrder=[];
+    (s.sources||[]).forEach(function(x){ var k=wsSource(x.ref); if(!(k in srcMap)){ srcMap[k]=0; srcOrder.push(k); } srcMap[k]+=(+x.visits||0); });
+    var sources=srcOrder.map(function(k){ return {label:k,n:srcMap[k],val:wsNum(srcMap[k])}; }).sort(function(a,b){return b.n-a.n;});
+    var dv=(s.devices||[]), dtot=dv.reduce(function(a,x){return a+(+x.visits||0);},0)||1;
+    var devices=dv.map(function(x){ var n=+x.visits||0; return {label:WS_DEV[x.device]||x.device,n:n,val:Math.round(n/dtot*100)+'% · '+wsNum(n)}; });
+    body=
+      '<div class="panel"><div class="panel-head"><h3>Visits each day</h3><span class="muted" style="font-size:.8rem">Last '+s.days+' days</span></div>'+
+        '<div class="ws-chart"><div class="ws-plot'+(thin?' thin':'')+'" id="ws-plot">'+grid+'<div class="ws-cols">'+cols+'</div><div class="ws-tip" id="ws-tip" hidden></div></div>'+xl+table+'</div></div>'+
+      '<div class="grid-2 ws-lists" style="margin-top:20px">'+
+        '<div class="panel"><div class="panel-head"><h3>Most-viewed pages</h3><span class="muted" style="font-size:.8rem">Pages viewed</span></div><div class="ws-list">'+wsRank(pages,'No pages viewed in this time range.')+'</div></div>'+
+        '<div>'+
+          '<div class="panel"><div class="panel-head"><h3>How visitors found the site</h3><span class="muted" style="font-size:.8rem">Visits</span></div><div class="ws-list">'+wsRank(sources,'No visits in this time range.')+'</div></div>'+
+          '<div class="panel" style="margin-top:20px"><div class="panel-head"><h3>What they used</h3><span class="muted" style="font-size:.8rem">Share of visits</span></div><div class="ws-list">'+wsRank(devices,'No visits in this time range.')+'</div></div>'+
+        '</div>'+
+      '</div>';
+  }
+  C.innerHTML=wsHead()+tiles+body+
+    '<p class="ws-note">'+(since?'Counting started on '+esc(since)+'. ':'')+'A visit is one person coming to the site; pages viewed counts every page they opened. '+
+    'Counting is anonymous: no names, no IP addresses and no cookies. Visits from a browser that has signed in to this Command Center are left out, so your own team does not inflate the numbers.</p>';
+  wsWire(C);
+
+  var plot=$('#ws-plot'), tip=$('#ws-tip'); if(!plot) return;
+  function showTip(col){
+    var d=days[+col.dataset.i]; if(!d) return;
+    Array.prototype.forEach.call(plot.querySelectorAll('.ws-col.on'),function(c){c.classList.remove('on');});
+    col.classList.add('on');
+    tip.innerHTML='<b>'+esc(wsDate(d.d,{weekday:'short',month:'short',day:'numeric'}))+'</b><span>'+wsPlural(d.visits,'visit','visits')+'</span><span>'+wsPlural(d.views,'page viewed','pages viewed')+'</span>';
+    tip.hidden=false;
+    var pr=plot.getBoundingClientRect(), cr=col.getBoundingClientRect(), tw=tip.offsetWidth;
+    var x=cr.left-pr.left+cr.width/2-tw/2; x=Math.max(0,Math.min(pr.width-tw,x));
+    tip.style.left=x+'px';
+  }
+  function hideTip(){ tip.hidden=true; Array.prototype.forEach.call(plot.querySelectorAll('.ws-col.on'),function(c){c.classList.remove('on');}); }
+  plot.addEventListener('mousemove',function(e){ var c=e.target.closest&&e.target.closest('.ws-col'); if(c) showTip(c); });
+  plot.addEventListener('click',function(e){ var c=e.target.closest&&e.target.closest('.ws-col'); if(c) showTip(c); });
+  plot.addEventListener('mouseleave',hideTip);
+}
+
 /* ---------- activity ---------- */
 function logAct(message,kind){ api({action:'log',message:message,kind:kind||'info'}).catch(function(){}); }
 
@@ -1068,8 +1201,9 @@ function unlock(p){
   pass=p;
   return api({action:'overview'}).then(function(){
     sessionStorage.setItem(PASS_KEY,p);
+    try{ localStorage.setItem('atn-team','1'); }catch(e){} /* ../stats.js skips this browser */
     $('#gate').classList.add('hidden'); $('#app').classList.remove('hidden');
-    renderNav(); stProbe(); go('overview'); return true;
+    renderNav(); stProbe(); wsProbe(); go('overview'); return true;
   }).catch(function(){ $('#gate-err').textContent='Incorrect passphrase.'; return false; });
 }
 $('#gate-btn').addEventListener('click',function(){ var v=$('#gate-input').value.trim(); if(v)unlock(v); });
