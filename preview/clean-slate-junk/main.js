@@ -1,5 +1,5 @@
 /* Clean Slate Junk Co. demo — page behaviour */
-import { createJunkScene } from './junk3d.js?v=20261206a';
+import { createJunkScene } from './junk3d.js?v=20261210a';
 const D = window.CSJ;
 const $ = (s, r = document) => r.querySelector(s);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -56,6 +56,7 @@ let hero = null, heroCount = 0;
       offsetX: 0.35, maxItems: mobile ? 16 : 22,
       onLanded () { heroCount++; if (heroCount >= 3 && !mobile) hint.textContent = `${heroCount} things in the bin so far. Toss in another.`; }
     });
+    window.__csjHero = hero;
     if (reduced) { heroCount = mobile ? 10 : 14; hint.textContent = 'Animation is off because your device prefers reduced motion.'; }
   } catch (err) {
     console.warn('3D hero unavailable, showing flat art', err);
@@ -127,7 +128,7 @@ addEventListener('resize', moveTruck); moveTruck();
 const slider = $('#loadSlider'), tierList = $('#tierList');
 tierList.innerHTML = D.tiers.map((t, i) => `<li><button class="tier" type="button" data-i="${i}"><b>$${t.price}</b><span>${t.label}</span></button></li>`).join('');
 let bed = null;
-const BED_MAX = 20;
+const BED_MAX = 16;
 function applyTier (i, fromSlider) {
   const t = D.tiers[i]; if (!t) return;
   if (!fromSlider) slider.value = i;
@@ -143,7 +144,7 @@ tierList.addEventListener('click', e => { const b = e.target.closest('.tier'); i
 (async () => {
   try {
     bed = await createJunkScene($('#bedCanvas'), { variant: 'truck', label: 'CLEAN SLATE', autoDrop: false, parallax: false, mobile, reducedMotion: reduced, maxItems: BED_MAX, interval: 110 });
-    applyTier(+slider.value, true);
+    window.__csjBed = bed; applyTier(+slider.value, true);
   } catch (err) { console.warn('3D bed unavailable', err); $('.bed').style.display = 'none'; applyTier(+slider.value, true); }
 })();
 applyTier(+slider.value, true);
