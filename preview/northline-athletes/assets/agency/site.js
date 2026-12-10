@@ -27,7 +27,7 @@
       if (el.hasAttribute('data-t5-mailto')) el.setAttribute('href', 'mailto:' + v);
     });
   }
-  var POSTER_POS = { 'nl-helmet-raise': '50% 30%', 'chalk-talk': '72% 30%', 'nl-dark-walk': '46% 30%', 'nl-stadium-gold-c': '50% 70%' };
+  var POSTER_POS = { 'nl-silhouette': '60% 40%', 'chalk-talk': '72% 30%', 'nl-dark-walk': '46% 30%', 'nl-stadium-gold-c': '50% 70%' };
   function lists() {
     var s = T5.get();
     qa('[data-t5-list]').forEach(function (el) {

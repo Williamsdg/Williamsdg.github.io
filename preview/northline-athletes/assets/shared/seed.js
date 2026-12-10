@@ -126,7 +126,7 @@
       ],
 
       media: [
-        { id: 'm1', kind: 'Feature', title: 'Ace Whitlock on why he started Northline', dur: '', poster: 'nl-helmet-raise', url: '', sample: true },
+        { id: 'm1', kind: 'Feature', title: 'Ace Whitlock on why he started Northline', dur: '', poster: 'nl-silhouette', url: '', sample: true },
         { id: 'm2', kind: 'Interview', title: 'The mentorship conversation', dur: '', poster: 'chalk-talk', url: '', sample: true },
         { id: 'm3', kind: 'Athlete', title: 'Welcome to the family: Easton Reyes', dur: '', poster: 'nl-stadium-gold-c', url: '', sample: true },
         { id: 'm4', kind: 'Athlete', title: 'Welcome to the family: Dante “Deuce” Marlowe', dur: '', poster: 'nl-dark-walk', url: '', sample: true }
@@ -163,14 +163,14 @@
       ],
       timeline: [
         { year: '1987', title: 'Gary, Indiana', text: 'Born and raised on the south side, the youngest of four. Football is the way out and the way in.', img: '' },
-        { year: '2005', title: 'Lakeshore State', text: 'A walk-on who becomes a three-year starter and leaves as the program’s second-leading rusher.', img: 'nl-fog-run', cap: 'Stock photo' },
+        { year: '2005', title: 'Lakeshore State', text: 'A walk-on who becomes a three-year starter and leaves as the program’s second-leading rusher.', img: '' },
         { year: '2009', title: 'Drafted in the fourth round', text: 'Ninety-eight players are picked before him. He keeps the list.', img: '' },
-        { year: '2012', title: 'First All-Star season', text: '1,402 yards and 11 touchdowns. The first of five All-Star selections.', img: 'nl-fog-pile', cap: 'Stock photo' },
+        { year: '2012', title: 'First All-Star season', text: '1,402 yards and 11 touchdowns. The first of five All-Star selections.', img: 'nl-pile-2023', cap: 'Stock photo' },
         { year: '2015', title: 'The record', text: 'Becomes his franchise’s all-time leading rusher in his seventh season.', img: '' },
-        { year: '2017', title: 'Champion', text: 'Wins his first title, then a second the following year.', img: 'nl-helmet-raise', cap: 'Stock photo' },
+        { year: '2017', title: 'Champion', text: 'Wins his first title, then a second the following year.', img: 'nl-on-field', cap: 'Stock photo' },
         { year: '2019', title: 'Last snap', text: 'Retires after eleven seasons and 9,814 rushing yards.', img: '' },
         { year: '2023', title: 'Hall of Fame', text: 'Inducted into his franchise’s Hall of Fame.', img: '' },
-        { year: 'Now', title: 'Northline', text: 'From the player to the architect: an agency built to give young athletes the guide he never had.', img: 'nl-smoke-a', cap: 'Stock photo' }
+        { year: 'Now', title: 'Northline', text: 'From the player to the architect: an agency built to give young athletes the guide he never had.', img: 'nl-stadium-wide', cap: 'Stock photo' }
       ],
       informs: [
         { h: 'Eleven seasons in the locker room', t: 'become mentorship on standards, pressure and how a professional building really works.' },
@@ -233,7 +233,7 @@
           ],
           gallery: [
             { img: 'nl-stadium-gold-c', cap: 'Friday night' },
-            { img: 'nl-fog-run', cap: 'Breaking contain' },
+            { img: 'nl-on-field', cap: 'Between plays' },
             { img: 'hash', cap: 'Between the hashes' },
             { img: 'nl-scrimmage', cap: 'Under center' },
             { img: 'lights-mist-c', cap: 'Under the lights' },
@@ -295,8 +295,8 @@
             { id: 'v4', kind: 'Feature', title: 'From Norfolk to Vale', url: '', sample: true }
           ],
           gallery: [
-            { img: 'nl-tunnel', cap: 'Before kickoff' },
-            { img: 'nl-fog-pile', cap: 'In the pile' },
+            { img: 'nl-sideline', cap: 'Before kickoff' },
+            { img: 'nl-pile-2023', cap: 'In the pile' },
             { img: 'nl-helmet', cap: 'Thirty-seven' },
             { img: 'nl-smoke-b', cap: 'Lights' },
             { img: 'nl-scrimmage', cap: 'Reading the line' },
@@ -337,15 +337,15 @@
 
     /* ------------------------------------------------------------ media library */
     media: [
-      { key: 'nl-tunnel', label: 'Tunnel, smoke and lights', group: 'Game day' },
+      { key: 'nl-sideline', label: 'Team on the sideline', group: 'Game day' },
       { key: 'nl-silhouette', label: 'Silhouette under the lights', group: 'Game day' },
-      { key: 'nl-helmet-raise', label: 'Helmet raised', group: 'Game day' },
-      { key: 'nl-smoke-a', label: 'Smoke and spotlight', group: 'Game day' },
+      { key: 'nl-gold-helmets', label: 'Gold helmets', group: 'Game day' },
+      { key: 'nl-on-field', label: 'Between plays', group: 'Action' },
+      { key: 'nl-stadium-wide', label: 'Domed stadium, wide', group: 'Stadium' },
       { key: 'nl-smoke-b', label: 'Light rig in smoke', group: 'Game day' },
       { key: 'nl-dark-walk', label: 'Lineman between plays', group: 'Action' },
       { key: 'nl-helmet', label: 'Helmet, number 37', group: 'Action' },
-      { key: 'nl-fog-run', label: 'Breakaway in fog', group: 'Action' },
-      { key: 'nl-fog-pile', label: 'Pile at the line', group: 'Action' },
+      { key: 'nl-pile-2023', label: 'Goal-line pile', group: 'Action' },
       { key: 'nl-scrimmage', label: 'Line of scrimmage, wide', group: 'Action' },
       { key: 'nl-stadium-gold-c', label: 'Stadium at golden hour', group: 'Stadium' },
       { key: 'nl-stadium-gold', label: 'Stadium, black and white', group: 'Stadium' },
