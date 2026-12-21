@@ -393,6 +393,77 @@
       abox.appendChild(track);
     }
     if (abox) abox.removeAttribute('aria-live');
+
+    /* Elana edits these messages herself at /admin/banner.html (2026-12-20). They live in
+       the Supabase `settings` row `banner`; the messages in the HTML are only the fallback.
+       The last saved set is cached so a returning visitor never sees the fallback flash;
+       a first visit hides the strip until the database answers, for 1.5 s at most. */
+    var BANNER_LS = 'sc-banner-v1', bannerSig = '', bannerRefill = null;
+    var safeHref = function (h) {
+      h = String(h || '').trim();
+      if (/^https:\/\/[^\s"'<>]+$/i.test(h)) return h;
+      if (/^[a-z0-9-]+\.html(\?[a-z0-9=&%._-]*)?(#[a-z0-9_-]*)?$/i.test(h)) return h;
+      return '';
+    };
+    var bannerMsg = function (it) {
+      var p = d.createElement('p'), text = String(it.text || '').trim(), href = safeHref(it.href);
+      p.className = 'announce-msg';
+      var link = function (t) {
+        var a = d.createElement('a'); a.href = href; a.textContent = t;
+        if (/^https:/i.test(href)) { a.target = '_blank'; a.rel = 'noopener'; }
+        return a;
+      };
+      if (!href) { p.textContent = text; return p; }
+      var w = String(it.words || '').trim(), at = w ? text.toLowerCase().indexOf(w.toLowerCase()) : -1;
+      if (at < 0) { p.appendChild(link(text)); return p; }
+      if (at) p.appendChild(d.createTextNode(text.slice(0, at)));
+      p.appendChild(link(text.slice(at, at + w.length)));
+      if (at + w.length < text.length) p.appendChild(d.createTextNode(text.slice(at + w.length)));
+      return p;
+    };
+    var bannerApply = function (items) {
+      if (!track || !items || !items.length) return false;
+      items = items.filter(function (it) { return it && String(it.text || '').trim(); });
+      var sig = JSON.stringify(items);
+      if (!items.length || sig === bannerSig) return false;
+      bannerSig = sig;
+      while (track.firstChild) track.removeChild(track.firstChild);
+      items.forEach(function (it) { track.appendChild(bannerMsg(it)); });
+      if (bannerRefill) bannerRefill();
+      return true;
+    };
+    var bannerShow = function () {
+      if (!track || track.style.opacity !== '0') return;
+      if (!reduce) track.style.transition = 'opacity .35s';
+      track.style.opacity = '';
+    };
+    var cached = null;
+    try { cached = JSON.parse(localStorage.getItem(BANNER_LS) || 'null'); } catch (e) {}
+    if (!(cached && bannerApply(cached.items)) && track) {
+      track.style.opacity = '0';
+      setTimeout(bannerShow, 1500);
+    }
+    var bannerFetch = function () {
+      var C = window.SC_CONFIG || {};
+      if (!C.SUPABASE_URL || !C.SUPABASE_ANON_KEY || !window.fetch) { bannerShow(); return; }
+      fetch(C.SUPABASE_URL.replace(/\/+$/, '') + '/rest/v1/settings?select=value&key=eq.banner&limit=1', {
+        headers: { apikey: C.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + C.SUPABASE_ANON_KEY, Accept: 'application/json' }
+      }).then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (rows) {
+          var v = rows && rows[0] && rows[0].value;
+          if (v && v.items && v.items.length) {
+            bannerApply(v.items);
+            try { localStorage.setItem(BANNER_LS, JSON.stringify({ items: v.items })); } catch (e) {}
+          } else if (Array.isArray(rows)) {
+            try { localStorage.removeItem(BANNER_LS); } catch (e) {}
+          }
+        })
+        .catch(function () {})
+        .then(bannerShow);
+    };
+    // sc-config.js loads after this file, so wait for the parser to finish
+    if (d.readyState === 'loading') d.addEventListener('DOMContentLoaded', bannerFetch); else bannerFetch();
+
     if (abox && track) {
       var base = $$('.announce-msg', track), unit = 0, ax = 0, paused = false, tween = null, lastT = 0;
       var SPEED = 46;   // px per second: a message crosses a phone screen in about eight seconds
@@ -412,6 +483,7 @@
         }
         wrapX(); place();
       };
+      bannerRefill = function () { base = $$('.announce-msg', track); tween = null; ax = 0; fill(); };
       /* where each message starts within one set, measured from the set's left edge */
       var edges = function () { var out = [0], w = 0; base.forEach(function (m) { w += m.getBoundingClientRect().width; out.push(w); }); return out; };
       var jump = function (dir) {
