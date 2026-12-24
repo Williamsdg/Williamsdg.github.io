@@ -48,7 +48,9 @@
   };
   WT.toast = function (msg) { var t = $('#toast'); if (!t) return; t.textContent = msg; t.hidden = false; clearTimeout(WT._tt); WT._tt = setTimeout(function () { t.hidden = true; }, 3200); };
 
-  S.ready.then(function () {
+  /* Wait for the page's own scripts (map, planner) before the first draw, so none of them misses it. */
+  var domReady = new Promise(function (res) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', res); else res(); });
+  Promise.all([S.ready, domReady]).then(function () {
     WT.apply(S.content());
     if (WT.mode !== 'live' && !WT.embed) { var f = document.createElement('div'); f.className = 'preview-flag'; f.textContent = WT.mode === 'draft' ? 'Draft preview: not published yet' : 'Viewing an earlier version'; document.body.appendChild(f); }
     S.on(function (m) {

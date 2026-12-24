@@ -200,7 +200,9 @@
     });
   };
 
-  S.ready.then(function () {
+  /* Wait for every dashboard script to finish loading before the first screen is drawn. */
+  var domReady = new Promise(function (res) { if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', res); else res(); });
+  Promise.all([S.ready, domReady]).then(function () {
     if (!S.persistent) $('#demo-note').innerHTML += ' <b>This browser is not allowing saved data, so changes will be lost when you close the tab.</b>';
     if (S.outdated) $('#demo-note').innerHTML += ' A newer version of this demonstration is available: <button class="linklike" data-reset>reset the demo</button> to load it.';
     window.addEventListener('hashchange', AD.route); AD.route();
