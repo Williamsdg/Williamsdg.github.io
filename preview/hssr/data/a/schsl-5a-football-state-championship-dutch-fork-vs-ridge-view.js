@@ -1,0 +1,1 @@
+HSSR_BODY("schsl-5a-football-state-championship-dutch-fork-vs-ridge-view",["Knotts and Silver Foxes Complete the Drive for Five–Final 48-34","Click the button below to get full resolution prints.","Purchase Photos"]);

@@ -1,0 +1,1 @@
+HSSR_BODY("schsl-5a-dutch-fork-vs-northwestern-football",["Jaxon Knotts leads the Silver Fox offense to their fifth straight SCHSL state champion game.","Click the button below to contact Eric Owens for full resolution photo purchases.","Purchase Photos"]);

@@ -1,0 +1,1 @@
+HSSR_BODY("schsl-3a-football-state-championship-daniel-vs-oceanside-collegi",["<strong>Oceanside Defense Holds On to Win 35-27.</strong>","All images copyright to Eric Owens or John Meldrum for the High School Sports Report.","Click the button below to get full resolution prints.","Purchase Photos"]);
