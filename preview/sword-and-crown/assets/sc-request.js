@@ -26,6 +26,8 @@
   var CFG = window.SC_CONFIG || {};
   var ENDPOINT = CFG.REQUEST_ENDPOINT || 'https://swordandcrownsalon.netlify.app/api/request';
   var FORM_NAME = form.getAttribute('data-form') || 'Salon';
+  // the "help me choose" tick differs per page (Extensions page, 2026-12-28)
+  var FALLBACK = form.getAttribute('data-fallback') || 'Other / Help me choose';
   var TEL = '<a href="tel:+1' + PHONE.replace(/-/g, '') + '">' + PHONE + '</a>';
 
   function esc(s) {
@@ -39,17 +41,35 @@
   function val(id) { var el = document.getElementById(id); return el ? (el.value || '').trim() : ''; }
   function boxes() { return [].slice.call(form.querySelectorAll('input[name="svc"]')); }
   function chosen() { return boxes().filter(function (b) { return b.checked; }).map(function (b) { return b.value; }); }
+  // first + last name fields (Extensions form) or the single name field (salon forms)
+  function fullName() {
+    return document.getElementById('rqFirst') ? (val('rqFirst') + ' ' + val('rqLast')).trim() : val('rqName');
+  }
+  function nameMissing() {
+    return document.getElementById('rqFirst') ? !val('rqFirst') || !val('rqLast') : !val('rqName');
+  }
+  /* Extra questions (fieldsets marked data-extra) travel as labelled lines at
+     the top of the description, so the email and admin record carry them
+     without any change to the intake function. */
+  function extras() {
+    return [].slice.call(form.querySelectorAll('[data-extra]')).map(function (fs) {
+      var picked = [].slice.call(fs.querySelectorAll('input:checked')).map(function (i) { return i.value; });
+      return picked.length ? fs.getAttribute('data-extra') + ': ' + picked.join(', ') : '';
+    }).filter(Boolean);
+  }
 
   /* "Request this service" on a menu row ticks that service and brings the
-     form up. The row's own name is used, so the tick always matches the menu. */
+     form up. The row's own name is tried first, so the tick matches the menu;
+     then the link's data-service; then the page's "help me choose" option. */
   document.addEventListener('click', function (e) {
     var a = e.target.closest('a.svc-req, a[data-service]');
     if (!a) return;
     var row = a.closest('.svc-row, article');
     var h = row && row.querySelector('h3');
-    var name = h ? h.textContent.trim() : '';
-    var hit = name && boxes().filter(function (b) { return b.value === name; })[0];
-    if (!hit) hit = boxes().filter(function (b) { return b.value === 'Other / Help me choose'; })[0];
+    var names = [h ? h.textContent.trim() : '', (a.getAttribute('data-service') || '').trim()];
+    var hit = null;
+    names.some(function (n) { return n && (hit = boxes().filter(function (b) { return b.value === n; })[0]); });
+    if (!hit) hit = boxes().filter(function (b) { return b.value === FALLBACK; })[0];
     if (hit) hit.checked = true;
     var fs = document.getElementById('rqServices'); if (fs) fs.classList.remove('invalid');
   });
@@ -89,24 +109,26 @@
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
+    var more = extras();
     var row = {
-      name: val('rqName'), phone: val('rqPhone'), email: val('rqEmail'),
+      name: fullName(), phone: val('rqPhone'), email: val('rqEmail'),
       services: chosen(), details: val('rqDetails'),
       form: FORM_NAME, page: location.pathname.replace(/^.*\//, '') || 'index.html'
     };
     var fs = document.getElementById('rqServices');
     if (!row.services.length) {
       if (fs) fs.classList.add('invalid');
-      msg('Please tick at least one service, or choose &ldquo;Other / Help me choose&rdquo;.');
+      msg('Please tick at least one service, or choose &ldquo;' + esc(FALLBACK) + '&rdquo;.');
       if (fs) fs.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
     }
     if (fs) fs.classList.remove('invalid');
-    if (!row.name || !row.phone || !row.email || !row.details) {
+    if (nameMissing() || !row.phone || !row.email || !row.details) {
       msg('Please fill in your name, phone, email and a short description.');
       return;
     }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(row.email)) { msg('Please check your email address.'); return; }
+    if (more.length) row.details = more.join('\n') + '\n\n' + row.details;
 
     /* Spam guard: a hidden "company" field no person can see, and a form sent
        within three seconds of the page loading. Bots do both; we pretend to
