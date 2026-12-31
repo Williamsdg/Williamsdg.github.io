@@ -523,16 +523,56 @@ if (typeof module !== 'undefined') module.exports = { SEED: g.EHS_SEED, CATS: CA
 /* EHS: demo data layer. Swap this file for API calls in production; nothing else reads storage directly.
    Public site data and private customer submissions are kept in separate places on purpose. */
 (function (g) {
-var K = 'ehs-demo-site-v1', KI = 'ehs-demo-inbox-v1', KS = 'ehs-demo-settings-v1';
+var K = 'ehs-demo-site-v1', KI = 'ehs-demo-inbox-v1', KS = 'ehs-demo-settings-v1',
+  KC = 'ehs-demo-clients-v1', KM = 'ehs-demo-mine-v1:', KW = 'ehs-demo-session';
 var has = typeof localStorage !== 'undefined' && typeof document !== 'undefined';
 var clone = function (o) { return JSON.parse(JSON.stringify(o)); };
 function read(k) { try { var s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function write(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
 var E = {
   doc: null, preview: false, root: '',
-  load: function () { E.doc = (has && read(K)) || clone(g.EHS_SEED); return E.doc; },
+  /* C = customer records. Only the portal and the owner dashboard load them; on public pages C stays null. */
+  C: null,
+  load: function () {
+    E.doc = (has && read(K)) || clone(g.EHS_SEED);
+    if (g.EHS_CLIENT_SEED) { E.C = (has && read(KC)) || clone(g.EHS_CLIENT_SEED); var own = function (x) { return !x.sample; }; E.doc.projects = E.C.projects.filter(own).concat(E.doc.projects, E.C.projects.filter(function (x) { return x.sample; })); E.doc.photos = Object.assign({}, E.C.photos, E.doc.photos); }
+    return E.doc;
+  },
   changed: function () { return !!(has && read(K)); },
-  save: function () { E.doc.rev = (E.doc.rev || 0) + 1; return write(K, E.doc); },
+  /* anything only a customer may see is written to the customer store, never to the public one */
+  save: function () {
+    var d = E.doc; d.rev = (d.rev || 0) + 1; if (!E.C) return write(K, d);
+    var used = {}, pub = {}, prv = {};
+    d.projects.forEach(function (p) { if (!E.isPrivate(p)) [p.live, p.draft].forEach(function (f) { if (f) f.photos.forEach(function (x) { used[x.id] = 1; }); }); });
+    Object.keys(d.photos).forEach(function (id) { (!used[id] && !E.sitePhotoUse(id).length && (E.privatePhoto(id) || d.photos[id].client) ? prv : pub)[id] = d.photos[id]; });
+    Object.keys(used).forEach(function (id) { if (!pub[id] && g.EHS_CPHOTOS[id]) pub[id] = d.photos[id] = Object.assign({ client: 1 }, g.EHS_CPHOTOS[id]); });
+    E.C.projects = d.projects.filter(E.isPrivate); E.C.photos = prv;
+    return write(KC, E.C) && write(K, Object.assign({}, d, { projects: d.projects.filter(function (p) { return !E.isPrivate(p); }), photos: pub }));
+  },
+  saveClients: function () { return write(KC, E.C); },
+  access: function (id) { return E.C && E.C.access[id]; },
+  isPrivate: function (p) { return !!(E.C && E.C.access[p.id] && p.status !== 'published'); },
+  privatePhoto: function (id) { return !!E.C && Object.keys(E.C.access).some(function (k) { return E.C.access[k].photos.some(function (x) { return x.id === id; }); }); },
+  customer: function (id) { return E.C && E.C.customers.filter(function (c) { return c.id === id; })[0]; },
+  /* everything one customer may see, and nothing else. In production this filter runs on the server. */
+  portal: function (id) {
+    var ord = { after: 0, detail: 1, during: 2, before: 3 };
+    var jobs = E.doc.projects.map(function (p) {
+      var a = E.C.access[p.id], f = p.live || p.draft; if (!a || a.customer !== id || !a.portal || p.status === 'archived') return null;
+      var seen = {}, L = a.photos.concat(p.live ? p.live.photos : [], p.draft ? p.draft.photos : []).filter(function (x) { if (seen[x.id] || !E.photo(x.id)) return false; seen[x.id] = 1; return true; });
+      L = L.map(function (x, i) { return [ord[x.stage] == null ? 0 : ord[x.stage], x.id === a.cover ? -1 : x.n == null ? 1e3 + i : x.n, x]; }).sort(function (x, y) { return x[0] - y[0] || x[1] - y[1]; }).map(function (x) { return x[2]; });
+      var has = function (x) { return seen[x] && L.some(function (y) { return y.id === x; }); };
+      return { id: p.id, title: a.title || f.title || 'Your project', cats: f.cats, city: f.city, state: f.state, short: a.short || f.short, desc: a.desc || f.desc, scope: f.scope, materials: f.materials, pos: f.pos, done: a.done || '', photos: L, cover: has(a.cover) ? a.cover : has(f.cover) ? f.cover : L[0] && L[0].id, cmps: a.cmps.filter(function (c) { return has(c.before) && has(c.after); }) };
+    }).filter(Boolean).sort(function (x, y) { return x.done < y.done ? 1 : x.done > y.done ? -1 : 0; });
+    var ok = function (d) { return d.customer === id && (!d.pid || jobs.some(function (j) { return j.id === d.pid; })); };
+    return { me: E.customer(id), jobs: jobs, docs: E.C.docs.filter(ok).sort(function (x, y) { return x.at < y.at ? 1 : -1; }) };
+  },
+  /* favorites, saved ideas and notes: one separate record per customer */
+  mine: function (id) { return (has && read(KM + id)) || (g.EHS_CLIENT_SEED && g.EHS_CLIENT_SEED.mine[id] && clone(g.EHS_CLIENT_SEED.mine[id])) || { favs: [], cols: [], items: [] }; },
+  saveMine: function (id, m) { return write(KM + id, m); },
+  who: function () { if (!has) return ''; try { return sessionStorage.getItem(KW) || localStorage.getItem(KW) || ''; } catch (e) { return ''; } },
+  signIn: function (id, keep) { try { sessionStorage.setItem(KW, id); if (keep) localStorage.setItem(KW, id); } catch (e) {} E.saveMine(id, E.mine(id)); },
+  signOut: function () { try { sessionStorage.removeItem(KW); sessionStorage.removeItem('ehs-owner'); localStorage.removeItem(KW); } catch (e) {} },
   inbox: function () { return (has && read(KI)) || clone(g.EHS_INBOX); },
   saveInbox: function (b) { return write(KI, b); },
   settings: function () { return (has && read(KS)) || clone(g.EHS_SETTINGS); },
@@ -544,7 +584,7 @@ var E = {
     while (taken(s)) s = b + '-' + n++;
     return s;
   },
-  reset: function () { [K, KI, KS].forEach(function (k) { localStorage.removeItem(k); }); return E.blobs.clear(); },
+  reset: function () { [K, KI, KS, KC, KW].concat(Object.keys(localStorage).filter(function (k) { return k.indexOf(KM) === 0; })).forEach(function (k) { localStorage.removeItem(k); }); try { sessionStorage.removeItem(KW); } catch (e) {} return E.blobs.clear(); },
   /* what the public site is allowed to see (preview adds unpublished edits, for the owner only) */
   site: function () {
     var d = E.doc, C = (E.preview && d.content.draft) || d.content.live;
@@ -558,7 +598,7 @@ var E = {
       feat: C.featured.map(function (id) { return ps.filter(function (p) { return p.id === id && p.status === 'published' && p.photos.length; })[0]; }).filter(Boolean) };
   },
   photo: function (id) {
-    var base = g.EHS_PHOTOS[id], m = E.doc.photos[id]; if (m && m.gone) return null;
+    var base = g.EHS_PHOTOS[id] || (g.EHS_CPHOTOS && g.EHS_CPHOTOS[id]), m = E.doc.photos[id]; if (m && m.gone) return null;
     if (base && !(m && m.idb)) return Object.assign({ id: id }, base, m || {});
     return m ? Object.assign({ id: id }, m) : null;
   },
@@ -615,7 +655,7 @@ var E = {
       });
     });
   },
-  usedIn: function (pid) { return E.doc.projects.filter(function (p) { return [p.live, p.draft].some(function (f) { return f && f.photos.some(function (x) { return x.id === pid; }); }); }); },
+  usedIn: function (pid) { return E.doc.projects.filter(function (p) { return [p.live, p.draft, E.access(p.id)].some(function (f) { return f && f.photos.some(function (x) { return x.id === pid; }); }); }); },
   sitePhotoUse: function (pid) {
     var u = [], add = function (t) { if (u.indexOf(t) < 0) u.push(t); };
     [E.doc.content.live, E.doc.content.draft].forEach(function (c) {
@@ -732,9 +772,9 @@ V.projects = function (S, q) {
 V.count = function (S, q) { var k = V.filter(S, q).length; return k + (k === 1 ? ' project' : ' projects'); };
 
 V.gallery = function (p) {
-  var G = [['after', 'Completed'], ['during', 'During construction'], ['before', 'Before'], ['', '']], i = 0, many = p.photos.some(function (x) { return x.stage && x.stage !== 'after'; });
+  var G = [['after', 'Completed'], ['during', 'During construction'], ['before', 'Before'], ['', '']], i = 0, many = p.photos.some(function (x) { return x.stage && x.stage !== 'after' && x.stage !== 'detail'; });
   return G.map(function (s) {
-    var L = p.photos.filter(function (x) { return (x.stage || '') === s[0] && E.photo(x.id); }); if (!L.length) return '';
+    var L = p.photos.filter(function (x) { return (x.stage === 'detail' ? 'after' : x.stage || '') === s[0] && E.photo(x.id); }); if (!L.length) return '';
     var ph0 = E.photo(L[0].id);
     return '<div class="' + (many && L.length === 1 && ph0.h > ph0.w ? 'one' : '') + '">' + (many && s[1] ? '<h3 class="gal-h">' + s[1] + '</h3>' : '') + '<div class="gal">' + L.map(function (x) { var ph = E.photo(x.id), r = ph.w / ph.h; return '<figure style="--ar:' + r.toFixed(3) + '"><button type="button" data-lb="' + x.id + '" aria-label="Open photo full screen: ' + esc(x.cap || ph.alt || p.title) + '">' + img(x.id, { sizes: L.length === 1 ? '(min-width:900px) 60vw,100vw' : '(min-width:900px) 45vw,60vw' }) + '</button>' + (x.cap ? '<figcaption>' + esc(x.cap) + '</figcaption>' : '') + '</figure>'; }).join('') + '</div></div>';
   }).join('');
@@ -746,7 +786,7 @@ V.project = function (S, slug) {
   var rel = L.filter(function (x) { return x.id !== p.id; }).map(function (x) { return [x.cats.filter(function (c) { return p.cats.indexOf(c) > -1; }).length + (x.cats[0] === p.cats[0] ? 1 : 0), x]; }).filter(function (x) { return x[0]; }).sort(function (a, b) { return b[0] - a[0]; }).slice(0, 3).map(function (x) { return x[1]; });
   var cp = E.photo(p.cover) || E.photo(p.photos[0].id), row = function (t, d) { return d ? '<div><dt>' + t + '</dt><dd>' + d + '</dd></div>' : ''; };
   return '<article class="pj"><div class="pj-top"><div class="wrap"><a class="tl back" href="' + U('projects.html') + '">Back to Our Work</a></div></div>' +
-    '<div class="wrap pj-hero ' + (cp.w >= cp.h ? 'wide' : 'tall') + (p.photos.length === 1 ? ' solo' : '') + '"><div class="pj-h"><h1>' + esc(p.title) + '</h1>' + (p.short ? '<p>' + esc(p.short) + '</p>' : '') + '<p class="acts">' + (p.photos.length > 1 ? btn('#photos', 'See all ' + p.photos.length + ' photos', 'dark') : '') + '<button type="button" class="btn ghost" data-share>Share Project</button></p></div><button type="button" class="pj-pic" data-lb="' + esc(cp.id) + '" aria-label="Open the main photo full screen">' + cover(p, { sizes: '(min-width:900px) 60vw,100vw', eager: 1 }) + '</button></div>' +
+    '<div class="wrap pj-hero ' + (cp.w >= cp.h ? 'wide' : 'tall') + (p.photos.length === 1 ? ' solo' : '') + '"><div class="pj-h"><h1>' + esc(p.title) + '</h1>' + (p.short ? '<p>' + esc(p.short) + '</p>' : '') + '<p class="acts">' + (p.photos.length > 1 ? btn('#photos', 'See all ' + p.photos.length + ' photos', 'dark') : '') + '<button type="button" class="btn ghost" data-share>Share Project</button><button type="button" class="btn ghost" data-keep="' + esc(p.id) + '" hidden>Save to My Next Project</button></p></div><button type="button" class="pj-pic" data-lb="' + esc(cp.id) + '" aria-label="Open the main photo full screen">' + cover(p, { sizes: '(min-width:900px) 60vw,100vw', eager: 1 }) + '</button></div>' +
     '<div class="wrap pj-g"><div class="pj-d">' + (p.desc || p.short ? '<h2>About this project</h2>' + paras(p.desc || p.short) : '') + '</div><dl class="tb">' + row('Type', p.cats.map(function (c) { return cat(c) ? '<a href="' + U('projects.html?type=' + c) + '">' + esc(cat(c).label) + '</a>' : ''; }).filter(Boolean).join(', ')) + row('Location', esc(place(p))) + row('Scope of work', p.scope.length ? '<ul>' + p.scope.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' : '') + row('Materials', esc(p.materials)) + row('Photos', p.photos.length) + '</dl></div>' +
     (p.opt.ba && p.ba && E.photo(p.ba.before) && E.photo(p.ba.after) ? '<div class="wrap pj-ba"><h2>Before and after</h2>' + compare(p) + '</div>' : '') +
     (p.photos.length > 1 ? '<div class="wrap pj-ph" id="photos"><h2>Photos</h2><div class="gals">' + V.gallery(p) + '</div></div>' : '') +
@@ -807,7 +847,7 @@ V.consult = function (S, q) {
 };
 V.footer = function (S) {
   var C = S.C, c = C.company, f = safeUrl(c.facebook), gg = safeUrl(c.google);
-  return '<div class="wrap ft-g"><div class="ft-l">' + (c.logo ? img(c.logo, { alt: c.name }) : '<img src="' + E.root + 'img/logo.webp" alt="' + esc(c.name) + '" width="600" height="352" loading="lazy">') + '<p>' + esc(C.footer) + '</p></div><div><h2>Call or write</h2><p><a class="ft-t" href="' + tel(c.phone) + '">' + esc(c.phone) + '</a><br><a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a></p><p>' + (f ? '<a href="' + f + '" target="_blank" rel="noopener">Facebook</a><br>' : '') + (gg ? '<a href="' + gg + '" target="_blank" rel="noopener">Google</a>' : '') + '</p></div>' + (C.prefs.hours ? '<div><h2>Hours</h2><p>' + V.hoursShort(c.hours) + '</p></div>' : '') + '<div class="ft-n"><h2>Look around</h2><p><a href="' + U('projects.html') + '">Our Work</a><br><a href="' + U('services.html') + '">Services</a><br><a href="' + U('about.html') + '">About Us</a><br><a href="' + U('reviews.html') + '">Reviews</a><br><a href="' + U('contact.html') + '">Contact</a></p></div></div><div class="wrap ft-b"><p>\u00a9 2026 ' + esc(c.name) + '</p><p>Private website concept by Williams Digital. <a href="' + E.root + 'admin.html">Owner dashboard demo</a></p></div>';
+  return '<div class="wrap ft-g"><div class="ft-l">' + (c.logo ? img(c.logo, { alt: c.name }) : '<img src="' + E.root + 'img/logo.webp" alt="' + esc(c.name) + '" width="600" height="352" loading="lazy">') + '<p>' + esc(C.footer) + '</p></div><div><h2>Call or write</h2><p><a class="ft-t" href="' + tel(c.phone) + '">' + esc(c.phone) + '</a><br><a href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a></p><p>' + (f ? '<a href="' + f + '" target="_blank" rel="noopener">Facebook</a><br>' : '') + (gg ? '<a href="' + gg + '" target="_blank" rel="noopener">Google</a>' : '') + '</p></div>' + (C.prefs.hours ? '<div><h2>Hours</h2><p>' + V.hoursShort(c.hours) + '</p></div>' : '') + '<div class="ft-n"><h2>Look around</h2><p><a href="' + U('projects.html') + '">Our Work</a><br><a href="' + U('services.html') + '">Services</a><br><a href="' + U('about.html') + '">About Us</a><br><a href="' + U('reviews.html') + '">Reviews</a><br><a href="' + U('contact.html') + '">Contact</a><br><a data-cl href="' + E.root + 'client-login.html">Client Login</a></p></div></div><div class="wrap ft-b"><p>\u00a9 2026 ' + esc(c.name) + '</p><p>Private website concept by Williams Digital. <a href="' + E.root + 'client-login.html">Client login demo</a> <a href="' + E.root + 'admin.html">Owner dashboard demo</a></p></div>';
 };
 V.hoursShort = function (H) {
   var o = [], i = 0; while (i < H.length) { var j = i; while (j + 1 < H.length && H[j + 1][1] === H[i][1]) j++; o.push(esc(i === j ? H[i][0] : H[i][0] + (j - i > 1 ? ' to ' : ' and ') + H[j][0]) + '<br>' + esc(H[i][1])); i = j + 1; } return o.join('<br>');

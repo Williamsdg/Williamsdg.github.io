@@ -19,7 +19,22 @@ function shell() {
   $('#ft').innerHTML = V.footer(S);
   $$('[data-tel]').forEach(function (a) { a.href = _.tel(c.phone); if (a.dataset.tel === 'n') a.textContent = c.phone; });
   if (c.logo) $$('.hd-logo').forEach(function (a) { a.innerHTML = _.img(c.logo, { alt: c.name, eager: 1 }); });
+  mineUI();
   if (E.preview) $$('.hd a[href],.mn a[href]').forEach(function (a) { if (!/^tel|preview=1/.test(a.getAttribute('href'))) a.search = (a.search ? a.search + '&' : '?') + 'preview=1'; });
+}
+/* a signed-in homeowner gets a way back to the portal, and can save any project to My Next Project */
+function mineUI() {
+  var w = E.preview ? '' : E.who(); if (!w) return;
+  $$('[data-cl]').forEach(function (a) { a.href = E.root + 'client.html'; a.textContent = 'My Projects'; });
+  $$('[data-keep]').forEach(function (b) {
+    var on = function () { return E.mine(w).items.some(function (i) { return i.pid === b.dataset.keep && !i.photo; }); }, show = function () { var o = on(); b.setAttribute('aria-pressed', o); b.textContent = o ? 'Saved to My Next Project' : 'Save to My Next Project'; };
+    b.hidden = false; show();
+    b.onclick = function () {
+      var m = E.mine(w), had = on(), p = S.all.filter(function (x) { return x.id === b.dataset.keep; })[0];
+      if (had) m.items = m.items.filter(function (i) { return i.pid !== p.id || i.photo; }); else m.items.unshift({ id: E.uid('i'), name: p.title, pid: p.id, photo: '', col: '', note: '', at: Date.now() });
+      E.saveMine(w, m); show(); toast(had ? 'Removed from My Next Project' : 'Saved to My Next Project');
+    };
+  });
 }
 function draw() {
   S = E.site(); main.innerHTML = body(); shell(); E.hydrate(); start();
